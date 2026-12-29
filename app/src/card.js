@@ -61,3 +61,19 @@ export function formatCard(day, { pendingDecisions = [], failure = null, gate = 
   lines.push(`朝の記録: ${records.morning ? '済' : '未'}   夕の記録: ${records.evening ? '済' : '未'}   決めること: ${pending}`);
   return lines.join('\n');
 }
+
+const listStatus = (list) => (list.status === '保留' ? `保留（${list.heldOn}）` : list.status);
+
+/**
+ * The week as the athlete acts on it: the list to shop from, the menu, and what to decide,
+ * each decision with the id that `decide` takes. docs/DOMAIN.md 6.2 「今週」.
+ */
+export function formatWeekCard(week) {
+  const lines = [`今週 ${week.week}  調達リスト: ${listStatus(week.list)}`];
+  for (const item of week.list.items) lines.push(`  ${item.bought ? '☑' : '☐'} ${item.group.padEnd(5)} ${item.item} ${item.quantity}`);
+  lines.push(`献立  ${week.menu.map((m) => `${m.day}: ${m.provided ? '提供あり' : m.text}`).join(' / ')}`);
+  const pending = week.decisions.filter((d) => d.state === '未決');
+  lines.push(pending.length ? `決めること ${pending.length} 件` : '決めること: なし');
+  for (const d of pending) lines.push(`  ${d.id}  ${d.question}${d.detail ? `（${Object.values(d.detail).join(' / ')}）` : ''}`);
+  return lines.join('\n');
+}

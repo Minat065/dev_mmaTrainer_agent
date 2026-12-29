@@ -1,108 +1,85 @@
-// Starts the app with the fake engine in a temporary workspace and drives one morning
-// conversation over HTTP, the way the page does. Prints what it saw and exits 1 on any mismatch.
+// Drives the relay commands with the fake engine in a temporary workspace, the way the relay
+// agent does from cron: a morning tick, the athlete's records and decisions, the coach's
+// follow-ups. Prints what the operator would see and exits 1 on any mismatch.
 // Usage: npm run smoke
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { createEngine } from '../src/engine.js';
-import { openRunStore } from '../src/runs.js';
-import { openSchedule } from '../src/schedule.js';
-import { createScheduler } from '../src/scheduler.js';
-import { createServer } from '../src/server.js';
-import { openWorkspace } from '../src/workspace.js';
 
 const APP_DIR = resolve(import.meta.dirname, '..');
-const workspaceRoot = mkdtempSync(join(tmpdir(), 'coaching-smoke-'));
+const root = mkdtempSync(join(tmpdir(), 'coaching-smoke-'));
+const DATE = '2026-01-15';
+const WEEK = '2026-W03';
 
-const engine = createEngine('fake', { repoRoot: workspaceRoot, fixturesDir: join(APP_DIR, 'fixtures') });
-const store = openRunStore(workspaceRoot);
-const schedule = openSchedule(workspaceRoot);
-const scheduler = createScheduler({ store, engine, schedule });
-const server = createServer({ store, engine, scheduler, workspace: openWorkspace(workspaceRoot), schedule });
-await new Promise((done) => server.listen(0, '127.0.0.1', done));
-const base = `http://127.0.0.1:${server.address().port}`;
+mkdirSync(join(root, 'coaching', 'app'), { recursive: true });
+writeFileSync(join(root, 'coaching', 'app', 'schedule.json'), JSON.stringify({ timezone: 'UTC' }));
+writeFileSync(join(root, 'profile.md'), '# 選手プロファイル\n- 安静時心拍の通常帯（朝、起床直後。未測定なら「未測定」）: 50-60\n');
 
-const step = (title, detail) => console.log(`\n# ${title}\n${detail}`);
-const call = (method, path, body) =>
-  fetch(base + path, {
-    method,
-    headers: body && { 'content-type': 'application/json' },
-    body: body && JSON.stringify(body),
-  });
-const json = async (response) => ({ status: response.status, body: await response.json() });
-const waitUntil = async (predicate) => {
-  for (let tries = 0; tries < 200; tries += 1) {
-    const { body } = await json(await call('GET', '/api/state'));
-    if (predicate(body)) return body;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  throw new Error('state did not change in time');
-};
+/** The command's clock is the wall clock, so the smoke test picks the jobs by hand with `start`. */
+function relay(args, input) {
+  const result = spawnSync(process.execPath, ['src/relay.js', ...args, '--engine', 'fake', '--workspace', root], { cwd: APP_DIR, encoding: 'utf8', input });
+  console.log(`\n$ relay ${args.join(' ')}${input ? ' <<< JSON' : ''}  (exit ${result.status})\n${result.stdout}${result.stderr}`);
+  return result;
+}
 
 try {
-  const page = await call('GET', '/');
-  const marked = await call('GET', '/vendor/marked.js');
-  step('ページと資産', `GET / -> ${page.status} ${page.headers.get('content-type')}; GET /vendor/marked.js -> ${marked.status}`);
-  assert.equal(page.status, 200);
-  assert.equal(marked.status, 200);
+  const plan = relay(['start', 'plan', DATE]);
+  assert.equal(plan.status, 0);
+  assert.match(plan.stdout, /^今日 1\/15（木）  ゲート: 未判定（朝の記録で確定）$/m);
+  assert.match(plan.stdout, /^18:30 練習  〔種目 A〕 3×5 60kg \/ 〔種目 B〕 未測定（最初のセットで測定）$/m);
 
-  const initial = await json(await call('GET', '/api/state'));
-  step('初期状態', `today=${initial.body.today} engine=${initial.body.engine.kind} open=${initial.body.open} week=${JSON.stringify(initial.body.week)}`);
-  assert.equal(initial.body.open, null);
+  const high = relay(['record', DATE, 'morning', '-'], JSON.stringify({ sleepHours: 7, weightKg: 70, restingHr: 80, condition: '問題なし', symptomTrend: null, confirmedTraining: '予定どおり' }));
+  assert.equal(high.status, 0);
+  assert.match(high.stdout, /^ゲート: 不通過（安静時心拍が通常帯の外）$/m);
+  assert.match(high.stdout, /^縮小の組み直しを積みました: 2026-01-15-reduce$/m);
 
-  const started = await json(await call('POST', '/api/runs', { slot: 'morning' }));
-  step('今すぐ朝の計画', `POST /api/runs -> ${started.status} id=${started.body.id} status=${started.body.status}`);
-  assert.equal(started.status, 201);
+  const reduced = relay(['tick']);
+  assert.equal(reduced.status, 0);
+  assert.match(reduced.stdout, /^今日 1\/15（木）  ゲート: 縮小（〔ゲートの理由〕）$/m);
+  assert.match(reduced.stdout, /^縮小の 3 点  コスト: 〔コスト〕 \/ 代替案: 〔代替案〕 \/ 復帰: 〔復帰基準と期限〕$/m);
 
-  const opened = await waitUntil((state) => state.open?.status === 'open');
-  const firstPost = opened.open.messages[0].text;
-  step('エージェントの投稿', `${opened.open.id} status=${opened.open.status}\n${firstPost.split('\n').slice(0, 4).join('\n')}\n...`);
-  assert.match(firstPost, /朝の問診/);
+  const malformed = relay(['record', DATE, 'morning', JSON.stringify({ condition: '症状あり' })]);
+  assert.equal(malformed.status, 2);
+  assert.match(malformed.stderr, /朝の記録の形が正しくありません/);
 
-  const replyText = '1. （睡眠） 2. （体重） 3. （体調） 4. （当日の確定練習）';
-  const replied = await json(await call('POST', `/api/runs/${opened.open.id}/reply`, { text: replyText }));
-  step('選手の返事', `POST reply -> ${replied.status} status=${replied.body.status} messages=${replied.body.messages.length}`);
-  assert.equal(replied.status, 202);
-  assert.equal(replied.body.status, 'running');
+  const evening = relay(['record', DATE, 'evening', JSON.stringify({ done: ['meal-1', 'training-1'], notDone: [], food: '献立どおり', fatigue: '普通', bedtime: '22:30' })]);
+  assert.equal(evening.status, 0);
+  assert.match(evening.stdout, /^コーチの処理を積みました: 2026-01-15-evening$/m);
+  assert.match(evening.stdout, /朝の記録: 済   夕の記録: 済/);
 
-  const answered = await waitUntil((state) => state.open?.messages.length === 3);
-  step('返事への応答', answered.open.messages.map((m) => `${m.from}: ${m.text.split('\n')[0]}`).join('\n'));
-  assert.deepEqual(
-    answered.open.messages.map((m) => m.from),
-    ['agent', 'athlete', 'agent'],
-  );
+  const weekly = relay(['start', 'weekly', WEEK]);
+  assert.equal(weekly.status, 0);
+  assert.match(weekly.stdout, /^完了: 2026-01-15-evening$/m, 'the queued evening job runs first');
+  assert.match(weekly.stdout, /^今週 2026-W03  調達リスト: 下書き$/m);
+  assert.match(weekly.stdout, /^ {2}list {2}この調達リストでよいか$/m);
 
-  const badSlot = await call('POST', '/api/runs', { slot: 'bogus' });
-  const traversal = await call('GET', '/api/workspace/files?path=../profile.md');
-  const missingWeek = await call('GET', `/api/workspace/weeks/${answered.week.id}`);
-  const secondStart = await call('POST', '/api/runs', { slot: 'evening' });
-  step(
-    '境界の検証',
-    `slot=bogus -> ${badSlot.status}; path=../profile.md -> ${traversal.status}; 未記入の週 -> ${missingWeek.status}; 会話が開いたまま夕を開始 -> ${secondStart.status}`,
-  );
-  assert.equal(badSlot.status, 400);
-  assert.equal(traversal.status, 400);
-  assert.equal(missingWeek.status, 404);
-  assert.equal(secondStart.status, 201);
+  const change = relay(['decide', WEEK, 'list', 'change', '〔品目〕を〔数量〕に']);
+  assert.equal(change.status, 0);
+  assert.match(change.stdout, /^変更の反映を積みました: 2026-W03-weekly-revise$/m);
 
-  const afterSecond = await waitUntil((state) => state.open?.slot === 'evening' && state.open.status === 'open');
-  const morning = afterSecond.runs.find((run) => run.slot === 'morning');
-  step('開いている会話は 1 本', `morning=${morning.status} evening=${afterSecond.open.status}`);
-  assert.equal(morning.status, 'closed');
+  const revised = relay(['tick']);
+  assert.equal(revised.status, 0);
+  assert.match(revised.stdout, /^今週 2026-W03  調達リスト: 修正済み$/m);
 
-  const closed = await json(await call('POST', `/api/runs/${afterSecond.open.id}/close`));
-  step('閉じる', `POST close -> ${closed.status} status=${closed.body.status}`);
-  assert.equal(closed.body.status, 'closed');
+  const agree = relay(['decide', WEEK, 'list', 'agree']);
+  assert.equal(agree.status, 0);
+  assert.match(agree.stdout, /調達リスト: 確定/);
 
-  const runsDir = join(workspaceRoot, 'coaching', 'app', 'runs');
-  const files = readdirSync(runsDir);
-  const onDisk = JSON.parse(readFileSync(join(runsDir, files[0]), 'utf8'));
-  step('ディスク上の記録', `${files.join(', ')}\n${files[0]}: status=${onDisk.status} messages=${onDisk.messages.length} sessionId=${onDisk.sessionId}`);
-  assert.ok(files.every((name) => name.endsWith('.json')));
+  const status = relay(['status']);
+  assert.equal(status.status, 0);
+  assert.match(status.stdout, /^待ちのジョブ {5}なし$/m);
+  assert.doesNotMatch(status.stdout, /〔品目〕/);
 
-  console.log('\nOK: 偽エンジンで朝の会話の一連の流れが通りました');
+  const day = JSON.parse(readFileSync(join(root, 'coaching', 'days', `${DATE}.json`), 'utf8'));
+  assert.equal(day.plan.gate.state, '縮小');
+  assert.equal(day.records.morning.restingHr, 80);
+  assert.equal(day.records.evening.fatigue, '普通');
+  const week = JSON.parse(readFileSync(join(root, 'coaching', 'weeks', `${WEEK}.json`), 'utf8'));
+  assert.equal(week.list.status, '確定');
+
+  console.log('\nOK: 偽エンジンで、計画、記録、縮小、夕の処理、週の下書き、変更要求、同意の一連の流れが通りました');
 } finally {
-  server.close();
-  rmSync(workspaceRoot, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true });
 }

@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { ConflictError } from './errors.js';
 import { readText } from './json-file.js';
-import { ConflictError } from './runs.js';
 
 /**
  * A VM that is replaced mid-command starts a new pid space, so a pid alone cannot tell a dead

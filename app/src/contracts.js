@@ -187,6 +187,29 @@ function weekRules(week, errors) {
   });
 }
 
+/**
+ * What the coach (skill) returns for a week: the parts the athlete acts on, without the
+ * fields the app owns (bought marks, answers). 確定 is not a status the coach may write;
+ * only the athlete's agreement sets it (docs/DOMAIN.md 5.2).
+ */
+export const WEEK_DRAFT = obj({
+  week: str({ pattern: WEEK_ID }),
+  menu: arr(obj({ day: str({ nonEmpty: true }), text: str(), provided: bool() })),
+  list: obj({
+    status: str({ enum: LIST_STATUSES.filter((s) => s !== '確定') }),
+    heldOn: str({ pattern: DATE, nullable: true, optional: true }),
+    items: arr(obj({ group: str({ enum: LIST_GROUPS }), item: str({ nonEmpty: true }), quantity: str({ nonEmpty: true }), bought: { ...bool(), optional: true } })),
+  }),
+  decisions: arr(obj({
+    id: str({ nonEmpty: true }),
+    question: str({ nonEmpty: true }),
+    detail: { type: 'object', fields: {}, optional: true },
+    state: str({ enum: DECISION_STATES, optional: true }),
+    answer: str({ optional: true }),
+    answeredAt: str({ nullable: true, optional: true }),
+  })),
+});
+
 /** @returns {string[]} empty when the value fits */
 export function violations(subject, value) {
   const { shape, rules } = CONTRACTS[subject];
@@ -215,6 +238,7 @@ const CONTRACTS = {
   strength: { shape: arr(STRENGTH_ENTRY, { nonEmpty: true }) },
   deviation: { shape: DEVIATION },
   week: { shape: WEEK, rules: weekRules },
+  weekDraft: { shape: WEEK_DRAFT, rules: weekRules },
 };
 
 const LABELS = {
@@ -224,4 +248,25 @@ const LABELS = {
   strength: '筋力ログ',
   deviation: '逸脱の記録',
   week: '週',
+  weekDraft: '週の下書き',
 };
+
+/**
+ * The JSON in a coach's reply. The reply is the whole JSON, or holds it in a fenced block, or
+ * surrounds it with prose. Null when there is no JSON object.
+ * @returns {object | null}
+ */
+export function extractJson(text) {
+  const fenced = text.match(/```(?:json)?\s*\n([\s\S]*?)\n\s*```/);
+  const candidates = [text, fenced?.[1], text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    try {
+      const value = JSON.parse(candidate);
+      if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+    } catch {
+      // the next candidate may parse
+    }
+  }
+  return null;
+}

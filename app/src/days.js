@@ -47,8 +47,19 @@ export function openDays(workspaceRoot, { now = () => new Date(), timezone }) {
   }
 
   /**
+   * The morning gate of `date` (docs/DOMAIN.md 5.4), or null before the morning record.
+   * @returns {import('./gate.js').GateResult | null}
+   */
+  function gate(date) {
+    const { morning } = read(date).records;
+    if (!morning) return null;
+    return decideGate({ morning, previousMorning: read(addDays(date, -1)).records.morning, band: band() });
+  }
+
+  /**
    * The athlete's record, validated and saved at once. The last value wins. docs/DOMAIN.md DM-3.
-   * A record entered on a later local date than `date` is marked `late`.
+   * A record entered on a later local date than `date` is marked `late`. A passed morning gate
+   * marks the plan 通過; a failed one leaves the plan to the reduce job.
    * @param {'morning' | 'evening' | 'strength' | 'deviation'} kind
    * @returns {{ day: Day, gate: import('./gate.js').GateResult | null }}
    */
@@ -60,12 +71,13 @@ export function openDays(workspaceRoot, { now = () => new Date(), timezone }) {
     const records = { ...day.records };
     if (kind === 'strength') records.strength = [...records.strength, ...value.map((entry) => ({ ...entry, ...stamp }))];
     else records[kind] = { ...value, ...stamp };
-    const saved = save({ ...day, records });
-    const gate = kind === 'morning'
+    const result = kind === 'morning'
       ? decideGate({ morning: records.morning, previousMorning: read(addDays(date, -1)).records.morning, band: band() })
       : null;
-    return { day: saved, gate };
+    const undecided = day.plan?.gate.state === '未判定';
+    const plan = result?.state === '通過' && undecided ? { ...day.plan, gate: { state: '通過', reason: '' } } : day.plan;
+    return { day: save({ ...day, plan, records }), gate: result };
   }
 
-  return { read, dates, today, writePlan, record, band };
+  return { read, dates, today, writePlan, record, gate, band };
 }

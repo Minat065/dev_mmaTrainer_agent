@@ -117,9 +117,9 @@ coaching/
                               現行どおりコーチの Markdown
   app/
     schedule.json             予定の個人設定（現行）
-    jobs/<job-id>.json        ジョブ（現行の runs/ を置き換える。messages を持たない）
-    threads/<thread-id>.json  相談スレッド
-    relay.json, relay.lock    中継モードの配達位置とロック（現行）
+    jobs/<job-id>.json        ジョブ（旧 runs/ を置き換えた。messages を持たない）
+    threads/<thread-id>.json  相談スレッド（未実装、DU-4）
+    relay.lock                中継コマンドのロック（現行）
 ```
 
 ### 5.1 日（`days/YYYY-MM-DD.json`）
@@ -154,7 +154,7 @@ coaching/
 }
 ```
 
-- `plan` はスキル `coaching-daily-plan` が書く。アプリは境界で検証し、形が崩れていれば「今日の指示が届いていません。理由: 形式の不備」として記録し、ジョブを `failed` にする。
+- `plan` はスキル `coaching-daily-plan` の最後の返答（JSON）から、アプリが検証して書く（DM-17）。形が崩れていれば日は変わらず、ジョブが `failed` になり、カードに「今日の指示が届いていません。理由: …」と出る。朝の記録でゲートが通過すると、アプリが `gate.state` を「未判定」から「通過」にする（DM-20）。
 - `records.*` はアプリだけが書く。スキルは読む。項目はスキルの現行の 4 点（朝）と 4 点（夕）にそのまま対応し、増やしていない。
 - `weightKg` と `restingHr` は数値、`condition` と `fatigue` は選択肢で持つ。文で持つと傾向が読めず、聞き返しが要るからである。
 - 朝の記録の「体調」に自由記述（`conditionNote`）を残すのは、関節の警告サインの部位など、選択肢にできない情報があるため。
@@ -179,29 +179,38 @@ coaching/
 }
 ```
 
-- `menu`、`list.items`、`decisions[].question` と `detail` はスキル `coaching-weekly-consultation` が書く。
-- `list.status`、`decisions[].state`、`answer`、`list.items[].bought` はアプリが書く。「同意」の操作で `list.status` を「確定」にできるのはアプリだけで、スキルは「下書き」と「修正済み」と「保留」にしか動かさない。
+- `menu`、`list.items`（`bought` を除く）、`list.status`（「確定」を除く）、`decisions[].question` と `detail` はスキル `coaching-weekly-consultation` が最後の返答（下書きの JSON）で出し、アプリが保存済みの週に併合して書く（DM-18、`app/src/weeks.js` の `writeDraft`）。
+- `decisions[].state`、`answer`、`answeredAt`、`list.items[].bought` はアプリが書く。「同意」の操作で `list.status` を「確定」にできるのはアプリだけで、スキルの下書きに「確定」があれば契約違反として拒む。
 - 選手が「変更要求」を出すと、アプリは `weekly-revise` のジョブを積む。スキルは `answer` を読んで `list.items` を直し、`status` を「修正済み」にする。選手がもう一度「同意」すると「確定」になる。現行スキルの「議論中の部分は最新版を全文で示す」という規則は、画面では常にリストの全文が見えているので、構造で満たされる。
 
 ### 5.3 ジョブ（`app/jobs/<job-id>.json`）
 
 ```json
-{ "id": "YYYY-MM-DD-plan", "kind": "research | plan | reduce | evening | prescription | weekly | weekly-revise | consult",
+{ "id": "YYYY-MM-DD-plan", "kind": "research | plan | reduce | evening | prescription | weekly | weekly-revise",
+  "date": "対象の日 YYYY-MM-DD、週の種類なら YYYY-Www", "on": "積んだ日 YYYY-MM-DD", "trigger": "予定 morning | 朝の記録: … | 手動",
   "status": "queued | running | done | failed", "sessionId": null, "error": null, "createdAt": "", "updatedAt": "" }
 ```
 
-| 種類 | いつ積むか | スキルと引数 | 書く先 |
+| 種類 | いつ積むか | スキルと引数 | アプリが返答にすること |
 |---|---|---|---|
-| research | 予定（毎日） | `coaching-research-loop 取り込み` | 知識の Markdown。選手には見せない |
-| plan | 予定（毎朝、選手の起床前） | `coaching-daily-plan 朝` | `days/<日付>.json` の `plan` |
-| reduce | 朝の記録でゲートが不通過になったとき | `coaching-daily-plan 朝 縮小` | 同上。`gate.state` を「縮小」にし、`items` と `reduction` を書き換える |
-| evening | 夕の記録が入ったとき、または予定の時刻 | `coaching-daily-plan 夕` | `logs/checkin/`（コーチの判断。種別、翌週へ送る判断） |
-| prescription | 筋力ログが入ったとき | `coaching-strength-prescription` | `logs/training/`、`baselines.md`。翌日の `plan` に入る |
-| weekly | 予定（週に一度） | `coaching-weekly-consultation` | `weeks/<週>.json` と `.md` |
+| research | 予定（毎日） | `coaching-research-loop 取り込み` | 解析しない。スキルが知識の Markdown を書く。選手には見せない |
+| plan | 予定（毎朝、選手の起床前） | `coaching-daily-plan 朝 <日付>` と、ゲートの行 | 5.1 の `plan` として検証し `days/<日付>.json` に書く。カードを印字する |
+| reduce | 朝の記録でゲートが不通過になったとき（計画がある日だけ。無ければ plan が判定を読んで縮小で組む） | `coaching-daily-plan 朝 縮小 <日付>` と、ゲートの行 | 同上 |
+| evening | 夕の記録が入ったとき、または予定の時刻 | `coaching-daily-plan 夕 <日付>` | 解析しない。スキルが `logs/checkin/` に判断を書く |
+| prescription | 筋力ログが入ったとき | `coaching-strength-prescription <日付>` | 解析しない。スキルが `logs/training/`、`baselines.md` を書く。翌日の `plan` に入る |
+| weekly | 予定（週に一度。対象は翌週） | `coaching-weekly-consultation <週>` | 5.2 の下書きとして検証し、保存済みの週に併合して `weeks/<週>.json` に書く。週の一覧を印字する |
 | weekly-revise | 決定が「変更要求」になったとき | `coaching-weekly-consultation <週> 変更反映` | 同上 |
-| consult | 選手がスレッドに書いたとき | 対象に応じたスキル | スレッドと、該当する Markdown |
 
-予定からのジョブは同じ日に同じ種類を 1 つしか作らない（現行 `dueSlots` と猶予窓を継承）。出来事からのジョブは出来事ごとに作る。同時に `running` になるジョブは 1 つ（`coaching/` の書き手を 1 本にする。現行 A-4 の後半を継承）。
+`consult`（相談スレッド）は DU-4 のとおり未実装で、種類にも含めていない。
+
+ジョブの規則（`app/src/jobs.js`、`coach.js`）。
+
+- 予定からのジョブは同じ日（`on`）に同じ種類を 1 つしか作らない（現行 `dueSlots` と猶予窓を継承）。その日にその種類が出来事や手動で既に始まっていれば、予定は積まない。
+- 出来事からのジョブは、同じ対象の同じ種類が「待ち」のうちは 1 つにまとめ（DM-15）、始まった後の出来事は新しいジョブになる。
+- 予定の `plan` は、その日の計画が既にあれば積まない。予定の `weekly` は、対象週の JSON が既にあれば積まない（手動で先に組んだ分を上書きしない）。
+- 手動の `start` は、失敗したジョブの後にも新しいジョブを作る（予定は作らない）。
+- 同時に `running` になるジョブは 1 つ（`coaching/` の書き手を 1 本にする。現行 A-4 の後半を継承）。`createdAt` は単調に増やし、待ちの順に実行する。
+- 返答から JSON を取り出せない、または契約に合わないジョブは `failed` になり、日と週は変わらない。理由はカード（「今日の指示が届いていません。理由: …」）と `status` に出る。
 
 ### 5.4 朝のゲートは純関数
 
@@ -251,7 +260,7 @@ gate(todayMorning, yesterdayMorning, band) ->
 - 「済み」は夕の記録の `done` に直結する。夕の記録を開いたとき、練習と食事は済み印から埋まっており、選手が足すのは食事の差分、疲労、就寝予定だけになる。
 - 一覧（A 案）は「今日の全部を見る」として開く。買い出しや準備のために 1 日を見渡す場面のための従の見方であり、既定では出さない。
 - 朝の記録のフォームは 4 項目だけ。睡眠は時間、体重と心拍は数値入力、体調は 3 択と自由記述 1 行、当日の練習は 3 択。入力の瞬間に保存され、「保存しました」を待たない。
-- 計画が未着のときは、項目の代わりに「今日の指示が届いていません。理由: 〔理由〕」と「今すぐ組む」を出す。
+- 計画が未着のときは、項目の代わりに「今日の指示が届いていません。理由: 〔理由〕」と「今すぐ組む」（中継モードでは `start plan`）を出す。
 - 相談の入口は画面の末尾に「この日について相談する」として置く。入口であって、入力欄を常に出さない。
 
 ### 6.2 従の画面
@@ -306,18 +315,21 @@ VM は受信接続を受けないので画面は開けない（`docs/APP.md` 12.
 
 **相談**。上のどれにも当たらない文だけを `consult` に渡す。宛先の規約は不要になる。記録と決定は形で見分けられ、残りが相談か中継者への用事かは中継者が判断する。
 
-中継コマンドの一覧（現行 `tick`、`start`、`reply`、`inbox`、`status`、`show` を置き換える）。
+中継コマンドの一覧（旧 `tick`、`start <slot>`、`reply`、`inbox`、`status`、`show` を置き換えた。実装は `app/src/relay.js`）。
 
 | コマンド | すること | LLM |
 |---|---|---|
-| `tick` | 中断されたジョブを `failed` にし、期限の来た予定と出来事のジョブを実行し、新しいカードと状態の行を印字する | 呼ぶ |
+| `tick` | 中断されたジョブを `failed` にし、期限の来た予定を積み、待ちのジョブを順に実行する。計画を書いた日のカード、週を書いた週の一覧、失敗の理由を印字する。何も無ければ何も印字しない | 呼ぶ |
+| `start <種類> [日付か週]` | ジョブを 1 つ積んで、待ちのジョブごと実行する。失敗した予定の組み直しと、明日の計画の前倒しに使う。週の種類の対象の既定は翌週 | 呼ぶ |
 | `card [日付]` | その日のカードを印字する | 呼ばない |
-| `record <日付> <種類> <JSON か ->`（種類は morning、evening、strength、deviation のどれか） | 記録を書く。朝の記録ならゲートを判定し、不通過なら `reduce` を積む。夕の記録は `evening`、筋力ログは `prescription` のジョブを積む。終わりにその日のカードを印字する | 呼ばない |
+| `week [週]` | その週の調達リスト、献立、決めること（id 付き）を印字する | 呼ばない |
+| `record <日付> <種類> <JSON か ->`（種類は morning、evening、strength、deviation のどれか） | 記録を書く。朝の記録ならゲートを判定し、通過なら計画を「通過」にし、不通過で計画がある日は `reduce` を積む。夕の記録は `evening`、筋力ログは `prescription` のジョブを積む。終わりにその日のカードを印字する | 呼ばない |
 | `decide <週> <決定 id> agree` または `decide <週> <決定 id> change <文か ->` | 決定を書く。`list` への agree だけが調達リストを「確定」にする。変更要求なら `weekly-revise` を積む | 呼ばない |
-| `consult <対象> <id> "<文>"`（対象は day か week） | スレッドに書き、`consult` ジョブを実行して応答を印字する | 呼ぶ |
-| `status` | 現行の一覧に加えて、今日の指示の有無、直近 7 日の記録の抜け、決めることの件数、待ちのジョブ | 呼ばない |
+| `status` | 時刻、エンジン、予定、今週の調達リストの状態、今日の指示の有無と失敗の理由、直近 7 日の記録の抜け、決めることの件数、待ちのジョブ、直近 7 日の実行 | 呼ばない |
 
-2026-12-30 時点の実装状況。`record`、`decide`、`card`、`status` の追加分は実装済み（`app/src/relay.js`、テストは `app/test/relay-records.test.js`）。`tick` はまだ現行の会話の形で動き、積まれたジョブを消化しない。`consult` は未実装。ジョブの消化とスキルの契約の切り替えは第 11 節の 3 番目の単位で、旧モデルの削除と同じ一波で行う。それまで中継者は現行の `docs/RELAY.md` の手順で動き、新しいコマンドを本番の `coaching/` に対して使わない。
+`consult` は DU-4 のとおり未実装。記録でも決定でもない文の扱いは `docs/RELAY.md` 5.3。
+
+2026-12-30 時点の実装状況。上の表はすべて実装済みで、旧モデル（会話の Run、`reply`、サーバ、画面）は削除した（第 11 節の単位 3）。中継者の手順は `docs/RELAY.md` を書き直した（単位 4）。実エンジンでの確認（スキルの返答が契約を通ること）は VM で `start plan` を 1 回動かして行う（未実施）。
 
 記録と決定のコマンドが LLM を呼ばないので、運用者の 1 行から保存までは中継者の応答時間だけになる。画面が無い期間のしんどさの大半（第 3 節の「往復を待つ」「宛先が混ざる」「会話に寿命がある」）はこれで消える。「状態が流れる」はチャットである限り残るが、`card` で何度でも同じカードを出せる。
 
@@ -342,14 +354,16 @@ VM は受信接続を受けないので画面は開けない（`docs/APP.md` 12.
 
 | スキル | 変わる点 |
 |---|---|
-| `coaching-daily-plan` | 朝: 計画を会話に出す代わりに `days/<日付>.json` の `plan` に 5.1 の形で書く。問診の 4 点は「会話で聞く」から「`records.morning` を読む。無ければ未記録と書く」に変わる。夕: `records.evening` と `records.strength` を読んで判断を書く。引数に「縮小」を加える |
-| `coaching-weekly-consultation` | 献立、調達リスト、決めてもらうことを `weeks/<週>.json` に書く。「確定」にする操作をしない（アプリが同意の操作で付ける）。引数に「変更反映」を加え、`decisions[].answer` を読んでリストを直す |
-| `coaching-strength-prescription` | ログを会話や写真から受け取る代わりに `records.strength` を読む。処方の書き先は現行どおり `logs/training/` |
-| `coaching-measurement-return` | 朝のゲートの計算をアプリに委ねる。段階と最短保持期間の判断は現行どおり |
+| `coaching-daily-plan` | 朝: 最後の返答を 5.1 の `plan` の JSON だけにする。アプリが検証して `days/<日付>.json` に書く（スキルは `days/` を直接書かない）。問診の 4 点は「会話で聞く」から「`records.morning` を読む。無ければ未記録」に変わる。ゲートの判定は呼び出しの文の `ゲート:` の行から取り、計算し直さない。引数に「縮小」を加える。夕: `records.evening`、`records.strength`、`records.deviation` を読んで判断だけを `logs/checkin/` に書く |
+| `coaching-weekly-consultation` | 最後の返答を 5.2 の週の下書き（`list.status` は 下書き / 修正済み / 保留 のみ。`bought`、`state`、`answer` を持たない）の JSON だけにする。アプリが保存済みの週に併合する。選手への質問は会話ではなく `decisions` に置き、答えは `decisions[].answer` で届く。引数に「変更反映」を加える。「確定」はアプリが付ける |
+| `coaching-strength-prescription` | ログを会話や写真から受け取る代わりに `records.strength` を読む。引数は日付。処方の書き先は現行どおり `logs/training/` |
+| `coaching-measurement-return` | 朝のゲートの計算をアプリに委ねる（`app/src/gate.js`）。値の取得元を `days/` に改める。段階と最短保持期間の判断は現行どおり |
 | その他 4 本 | 変更なし |
-| `coaching/README.md` | `days/` と `weeks/*.json` の雛形を加える。週ファイルの「状態:」の行を外す。問診ログの雛形から朝夕の生データ行を外すかは DU-9 |
+| `coaching/README.md` | `days/` と `weeks/*.json` を表に加える。週ファイルの「状態:」の行を外す。問診ログの雛形から朝夕の生データ行を外した（DU-9 を「外す」で決めた） |
 
-`CLAUDE.md` の「スキル本文はアプリから変えない」は、「スキルの手順と禁止事項は変えない。入出力の契約は `docs/DOMAIN.md` 第 5 節に従う」に改める。
+`CLAUDE.md` の「スキル本文はアプリから変えない」は、「スキルの手順と禁止事項は変えない。入出力の契約は `docs/DOMAIN.md` 第 5 節に従う」に改めた。
+
+2026-12-30 の実装。スキル 4 本の新しい全文は `docs/pending-skill-changes/` に置いた（この作業環境では `.claude/skills/` への書き込みが許可されなかった）。呼び出し側が `.claude/skills/<名前>/SKILL.md` に上書きし、`scripts/validate_skills.py` を通してから、そのディレクトリを消す。偽エンジンの返答（`app/fixtures/`）は新しい契約の形で、`npm test` と `npm run smoke` はそれで通る。
 
 ---
 
@@ -360,14 +374,14 @@ VM は受信接続を受けないので画面は開けない（`docs/APP.md` 12.
 | 残す | `app/src/schedule.js`（`dueSlots`、猶予窓、時間帯）、`lock.js`、`engine.js`、`json-file.js`、`cli.js`、偽エンジンの仕組み、`node:test` の構え、`scripts/test_gitignore.py` | 予定の冪等性、直列化、エンジンの境界は中核と無関係に正しい |
 | 残す | 状態を `coaching/` 配下に置く規則、サーバの localhost 束縛、通知は題名だけ | 個人データの境界（A-5、A-8、A-9） |
 | 残す | 中継モードが短命のコマンドで状態を進める形（A-11）、VM の事実と退けた案（12.1 から 12.3） | 環境の制約は変わっていない |
-| 変える | `runs.js` → ジョブ。`open`、`reply`、24 時間の自動終了、`messages` を外す | 返事待ちの状態が存在しない |
-| 変える | `relay.js` のコマンド（7.1 の表）、`report.js` のカード、`state.js`、`workspace.js`（JSON を読む） | 見せ方がカードと状態になる |
+| 変える | `runs.js` → ジョブ（`jobs.js`、`coach.js`）。`open`、`reply`、24 時間の自動終了、`messages` を外す | 返事待ちの状態が存在しない |
+| 変える | `relay.js` のコマンド（7.1 の表）、`card.js` のカード | 見せ方がカードと状態になる |
 | 変える | スキル 4 本の入出力の契約と `coaching/README.md`（第 8 節） | 構造を契約にする |
-| 捨てる | `app/public/` の 4 タブの会話画面、返信欄、`POST /api/runs/:id/reply`、「開いている会話は 1 本」の規則 | 会話が中核でなくなった |
+| 捨てる | `app/public/` の 4 タブの会話画面、返信欄、`POST /api/runs/:id/reply`、「開いている会話は 1 本」の規則。サーバ（`server.js`、`main.js`、`npm start`）、`check.mjs`、`state.js`、`report.js`、`workspace.js` も、呼び出し元が無くなったので同時に消す | 会話が中核でなくなった。画面のあるサーバは A-10 の端末が決まったときに `days/` と `weeks/` を読む形で作り直す（DU-2） |
 | 捨てる | `docs/APP.md` 第 3 節（体験の設計）と A-3、A-4 の前半 | 本文書が置き換える。他の節は環境と基盤の記録として残す |
-| 捨てる | `docs/RELAY.md` 第 4 節から第 6 節の手順 | 7.1 の形で書き直す。コードが変わるまでは現行の手順が有効 |
+| 捨てる | `docs/RELAY.md` 第 4 節から第 6 節の手順 | 7.1 の形で書き直した（2026-12-30） |
 
-捨てる対象のコードは、運用者がこのモデルを承認した後に削除する（DU-10）。この文書の時点では、現行の `app/` は変更していない。
+捨てる対象のコードは 2026-12-30 に削除した（運用者が単位 3 を承認。DU-10 は解消）。
 
 ---
 
@@ -393,6 +407,11 @@ VM は受信接続を受けないので画面は開けない（`docs/APP.md` 12.
 | DM-14 | 朝の記録に「症状の方向」（改善、同じ、悪化、新規）を持たせ、症状がある日は必須にする | 5.4 の判定に要る。体調の 3 択だけでは前日との比較ができない |
 | DM-15 | 出来事から積むジョブ（reduce、evening、prescription、weekly-revise）は、同じ日の同じ種類が「待ち」のうちは 1 つにまとめる。始まった後の出来事は新しいジョブになる | 記録の上書きで同じ組み直しを 2 回走らせない（冪等）。5.3 |
 | DM-16 | 記録と決定のコマンドの入力は JSON（または標準入力）。文から JSON への変換は中継者（LLM）の仕事で、コマンドは変換しない | 7.1。コマンドに自然言語の解釈を持ち込まない。解釈の誤りは中継者の側で直せる |
+| DM-17 | コーチ（スキル）の構造化された出力は、ファイルを直接書くのではなく、最後の返答の JSON として返す。アプリが境界で検証して書く | スキルが `days/<日付>.json` を書くと、アプリが持つ `records` を壊しうる。形の崩れた返答は保存前に止まり、日と週は変わらない（Boundary Discipline） |
+| DM-18 | 週の下書きはアプリが保存済みの週に併合する。コーチが持つのは献立、品目、状態（確定を除く）、質問。アプリが持つのは購入済み印と答え。「変更要求」された決定はコーチの書き直しで「未決」に戻り、同意済みの決定は保たれる | 5.2。選手の答えをコーチが写し返す必要を無くす。変更要求への返事は書き直しそのもの |
+| DM-19 | 手動の起動は `start <種類> [対象]` として残す。失敗した予定の組み直しと、明日の計画の前倒しに要る。予定は、既に計画がある日、既に JSON がある週には積まない | 7.1。前倒しで組んだ計画を予定が上書きしない（冪等） |
+| DM-20 | 朝の記録でゲートが通過したとき、計画が「未判定」ならアプリが「通過」にする。不通過のときは計画を変えず、計画がある日だけ `reduce` を積む。計画がまだ無ければ、`plan` のジョブが判定の行を読んで最初から縮小で組む | 5.4。plan と reduce が同じ日に両方走って二重に組むのを避ける |
+| DM-21 | サーバと画面のコードは、会話モデルと一緒に削除した。画面のあるサーバは A-10 の端末が決まったときに `days/` と `weeks/` から作り直す | 第 9 節。呼び出し元の無いコードを残さない（Migrate Callers Then Delete Legacy APIs） |
 
 ### 10.2 決めていないこと（番号 DU-）
 
@@ -403,12 +422,13 @@ VM は受信接続を受けないので画面は開けない（`docs/APP.md` 12.
 | DU-3 | 傾向の表示（体重と減量速度の帯、筋力アンカーの推移、記録の抜け以外） | 記録が 2 週間溜まってから決める。先に作らない |
 | DU-4 | 相談スレッドを最初の実装に入れるか | 推奨は入れない。`consult` コマンドだけ用意し、画面の入口は後 |
 | DU-5 | 夕の記録の「疲労」の選択肢と、食事の記録の粒度（献立どおりか差分か） | 5.1 の案で始め、選手の実感で変える |
-| DU-6 | 日の JSON の細部（水分を時刻付きの項目にするか 1 日量にするか、練習の休息の表し方） | 5.1 の案を契約（`app/src/contracts.js`）にした。水分は `time` が空でもよく、休息は文で持つ。スキルが書けるかを実エンジンで 1 回試してから固める |
-| DU-11 | 中継者が運用者の 1 行を JSON に直すときの規約（省略された項目を null にするか聞き返すか、体調の語の揺れをどう寄せるか） | `docs/RELAY.md` を書き直す単位（第 11 節の 4）で決める。推奨は、数値の無い項目は null、体調は 3 択のどれかに寄せられないときだけ聞き返す |
+| DU-6 | 日の JSON の細部（水分を時刻付きの項目にするか 1 日量にするか、練習の休息の表し方） | 5.1 の案を契約（`app/src/contracts.js`）にした。水分は `time` が空でもよく、休息は文で持つ。スキルが書けるかを実エンジンで 1 回試してから固める（VM で `start plan`。未実施） |
+| DU-11 | 中継者が運用者の 1 行を JSON に直すときの規約 | 決めた（2026-12-30、`docs/RELAY.md` 5.1）。数値の無い項目は null、体調は 3 択に寄せ、寄せられないときだけ聞き返す。症状の方向の語が無ければ「新規」。運用で揺れが出たら表を足す |
+| DU-12 | 実エンジンのスキルが、最後の返答を JSON だけにする指示に従うか | 偽エンジンでは通る。従わない返答は `extractJson` が本文から JSON を拾い、拾えなければジョブが失敗して理由が出る。VM での 1 回目の `start plan` で確かめる。従わないことが続けば、スキルの出力形式の節を直すか、エンジンに出力形式の制約を渡す |
 | DU-7 | 運用者が選手本人か、別の人間のコーチか（`docs/COACHING_LAYER.md` U-4 の継続） | 選手本人を前提に書いた。別にいる場合は `plan` に `reviewed` を 1 つ足し、通すまで選手に見せない形が最小 |
 | DU-8 | 遅れて入れた記録の扱い | 推奨は許し、`late: true` を付ける。拒まない |
-| DU-9 | 問診ログ（`logs/checkin/`）の雛形から朝夕の生データ行を外すか | 推奨は外す。生データは `days/` にあり、二重に書かない |
-| DU-10 | 現行コードの削除時期 | 運用者がこの文書を承認した後。それまで中継モードは現行のまま動く |
+| DU-9 | 問診ログ（`logs/checkin/`）の雛形から朝夕の生データ行を外すか | 外した（2026-12-30）。生データは `days/` にあり、二重に書かない（DM-4） |
+| DU-10 | 現行コードの削除時期 | 削除した（2026-12-30、運用者の承認後） |
 
 ---
 
@@ -416,8 +436,8 @@ VM は受信接続を受けないので画面は開けない（`docs/APP.md` 12.
 
 実装は 1 単位ずつ、各単位の確認を終えてから次に進む。commit と PR は呼び出し側が行う。
 
-1. **契約**（済、2026-12-30）: 5.1 と 5.2 の検証器 `app/src/contracts.js` と、見本データ `app/fixtures/day.plan.json`、`app/fixtures/week.json`。確認: 見本と `docs/prototypes/day.example.json` が通り、必須項目を欠いた入力、縮小で 3 点の無い計画、未測定の種目に重量を書いた計画が落ちる（`app/test/contracts.test.js`）。
+1. **契約**（済、2026-12-30）: 5.1 と 5.2 の検証器 `app/src/contracts.js` と、見本データ `app/fixtures/plan.json`、`app/fixtures/weekly.json`（単位 3 でジョブの種類の名前に改めた）。確認: 見本と `docs/prototypes/day.example.json` が通り、必須項目を欠いた入力、縮小で 3 点の無い計画、未測定の種目に重量を書いた計画が落ちる（`app/test/contracts.test.js`）。
 2. **記録と決定のコマンド**（済、2026-12-30）: `record`、`decide`、`card` と `status` の追加分（`app/src/relay.js`）。状態の置き場所は `app/src/days.js`、`weeks.js`、`jobs.js`、ゲートの純関数は `gate.js`、カードは `card.js`。確認: 一時ディレクトリで、記録 → ゲート判定 → `reduce` ジョブが積まれ、同じ記録の上書きで 2 つ目が積まれないこと、形の崩れた記録が終了コード 2 で拒まれ何も保存されないこと、`list` への同意だけが調達リストを確定にすることをテストで示した（`app/test/stores.test.js`、`relay-records.test.js`、`gate.test.js`、`card.test.js`）。偽エンジンの実プロセスでも一巡させた。LLM は呼ばれない。
-3. **スキルの契約と旧モデルの削除**（次。一波で行う）: `coaching-daily-plan`、`coaching-weekly-consultation`、`coaching-strength-prescription` の入出力を第 8 節のとおり改め、偽エンジンの返答を JSON に変える。`tick` を、予定と出来事のジョブ（`jobs.js`）を消化して `days/` と `weeks/` を検証し、カードを印字する形にする。同時に `runs.js` の会話の状態、`reply`、`inbox`、`show`、`public/` の会話画面、`reply` の API を消す。分けない理由は、朝の予定が会話の Run とジョブの両方から起動して二重に動くのを避けるため。確認: 偽エンジンで `tick` がカードを印字し、`npm test` と `npm run smoke` が新しい形で通る。実エンジンで VM 上で 1 回 `plan` を動かし、JSON が検証を通る（現行 AU-4 の確認を兼ねる）。
-4. **中継の手順書**: `docs/RELAY.md` の第 4 節から第 6 節を 7.1 で書き直す。DU-11 を決める。中継者が切り替える。
+3. **スキルの契約と旧モデルの削除**（済、2026-12-30。一波で行った）: `coaching-daily-plan`、`coaching-weekly-consultation`、`coaching-strength-prescription`、`coaching-measurement-return` の入出力を第 8 節のとおり改めた（全文は `docs/pending-skill-changes/`。`.claude/skills/` への適用は呼び出し側）。偽エンジンの返答（`app/fixtures/`）をジョブの種類ごとの JSON と Markdown に変えた。`tick` は予定と出来事のジョブ（`jobs.js`）を `coach.js` で消化し、返答を検証して `days/` と `weeks/` に書き、カードを印字する。`runs.js`、`scheduler.js`、`server.js`、`main.js`、`state.js`、`report.js`、`workspace.js`、`public/`、`check.mjs`、`reply`、`inbox`、`show` を消した。確認: `npm test` 73 件、`npm run smoke`（計画、不通過の記録、縮小、夕の処理、週の下書き、変更要求、修正済み、同意の一巡）。実エンジンで VM 上で 1 回 `start plan` を動かし、JSON が検証を通ること（AU-4 と DU-12）は未実施。
+4. **中継の手順書**（済、2026-12-30）: `docs/RELAY.md` を 7.1 の形で書き直した。DU-11 を決めた（5.1 の変換表）。中継者が切り替えるのは、呼び出し側がスキルの全文を `.claude/skills/` に適用し、VM で `start plan` を 1 回通してから。
 5. **試作の判断**（済、2026-12-30）: 運用者が B 案を選んだ（DM-13）。画面の実装（DU-2）は A-10 の端末が決まってから。試作のゲートは体調だけで判定する簡略版のままで、5.4 と `gate.js` の判定とは一致しない。試作は方向を決める道具なので直さない。

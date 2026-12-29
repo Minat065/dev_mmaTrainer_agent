@@ -2,13 +2,15 @@ import { join } from 'node:path';
 import { readJson, writeJson } from './json-file.js';
 
 /**
- * @typedef {'research' | 'morning' | 'evening' | 'weekly' | 'strength'} SlotName
+ * A slot is a scheduled start of one job kind (docs/DOMAIN.md 5.3). The slot names are the
+ * athlete's settings vocabulary; the job kind they start is `job`.
+ * @typedef {'research' | 'morning' | 'evening' | 'weekly'} SlotName
  *
- * A slot without a `time` starts only by hand. A slot without a `weekday` is daily.
- * @typedef {{ enabled: boolean, time?: string, weekday?: number, skill: string, args: string }} Slot
+ * A slot without a `weekday` is daily.
+ * @typedef {{ enabled: boolean, time: string, weekday?: number, job: import('./jobs.js').JobKind }} Slot
  *
- * `graceMinutes`: how long after its time a slot may still start. A server that starts
- * later than that skips the slot for the day instead of delivering a morning plan at night.
+ * `graceMinutes`: how long after its time a slot may still start. A tick that comes later than
+ * that skips the slot for the day instead of delivering a morning plan at night.
  * @typedef {{ timezone: string, graceMinutes: number, slots: Record<SlotName, Slot>, notify: { url: string } | null }} Schedule
  */
 
@@ -19,11 +21,10 @@ export const DEFAULT_SCHEDULE = {
   timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   graceMinutes: 180,
   slots: {
-    research: { enabled: true, time: '05:00', skill: 'coaching-research-loop', args: '取り込み' },
-    morning: { enabled: true, time: '06:30', skill: 'coaching-daily-plan', args: '朝' },
-    evening: { enabled: true, time: '20:00', skill: 'coaching-daily-plan', args: '夕' },
-    weekly: { enabled: true, weekday: 0, time: '18:00', skill: 'coaching-weekly-consultation', args: '' },
-    strength: { enabled: false, skill: 'coaching-strength-prescription', args: '' },
+    research: { enabled: true, time: '05:00', job: 'research' },
+    morning: { enabled: true, time: '06:30', job: 'plan' },
+    evening: { enabled: true, time: '20:00', job: 'evening' },
+    weekly: { enabled: true, weekday: 0, time: '18:00', job: 'weekly' },
   },
   notify: null,
 };
@@ -66,28 +67,38 @@ export function isoWeekId(date) {
   return `${year}-W${String(week).padStart(2, '0')}`;
 }
 
+/**
+ * The ISO week after the one holding `date`. The weekly consultation on any day of a week
+ * plans the next one.
+ * @param {string} date `YYYY-MM-DD`
+ */
+export function nextWeekId(date) {
+  const daysAfterMonday = (new Date(date).getUTCDay() + 6) % 7;
+  return isoWeekId(addDays(date, 7 - daysAfterMonday));
+}
+
 /** @param {string} clock `HH:MM` */
 const minutesOf = (clock) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
 
 /**
- * Slots whose time has come today, within the grace window, and that have no run today.
- * Earliest first.
+ * Slots whose time has come today, within the grace window, and whose job has not started
+ * today. Earliest first.
  * @param {Schedule} schedule
  * @param {Date} now
- * @param {{ date: string, slot: SlotName }[]} existingRuns
- * @returns {{ date: string, slot: SlotName }[]}
+ * @param {{ on: string, kind: string }[]} existingJobs jobs with the local date they were created on
+ * @returns {{ date: string, slot: SlotName, job: string }[]}
  */
-export function dueSlots(schedule, now, existingRuns) {
+export function dueSlots(schedule, now, existingJobs) {
   const { date, time } = localClock(now, schedule.timezone);
   const minutes = minutesOf(time);
   const weekday = new Date(date).getUTCDay();
-  const started = new Set(existingRuns.filter((run) => run.date === date).map((run) => run.slot));
+  const started = new Set(existingJobs.filter((job) => job.on === date).map((job) => job.kind));
   const inWindow = (slot) => minutesOf(slot.time) <= minutes && minutes < minutesOf(slot.time) + schedule.graceMinutes;
   return Object.entries(schedule.slots)
-    .filter(([name, slot]) => slot.enabled && slot.time && inWindow(slot) && !started.has(name))
+    .filter(([, slot]) => slot.enabled && slot.time && inWindow(slot) && !started.has(slot.job))
     .filter(([, slot]) => slot.weekday === undefined || slot.weekday === weekday)
     .sort(([, a], [, b]) => a.time.localeCompare(b.time))
-    .map(([name]) => ({ date, slot: name }));
+    .map(([name, slot]) => ({ date, slot: name, job: slot.job }));
 }
 
 /** The file holds only the items that differ from DEFAULT_SCHEDULE. */

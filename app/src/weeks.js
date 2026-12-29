@@ -28,8 +28,34 @@ export function openWeeks(workspaceRoot, { now = () => new Date() } = {}) {
 
   const save = (week) => (writeJson(file(week.week), assertContract('week', week)), week);
 
-  /** The coach's draft, validated. Keeps 確定 if the athlete already agreed and the coach did not change the list. */
+  /** A whole week as stored, validated. For the app's own writes and for tests. */
   const write = (week) => save(week);
+
+  const fresh = { state: '未決', answer: '', answeredAt: null };
+
+  /**
+   * The coach's draft merged over the stored week. The coach owns the menu, the list items,
+   * the list status (never 確定), and the questions. The app keeps its own fields: bought marks
+   * of items still on the list, and the athlete's answers. A decision the athlete answered with
+   * 変更要求 goes back to 未決: the coach's rewrite is the reply, and the athlete decides again.
+   */
+  function writeDraft(draft) {
+    assertContract('weekDraft', draft);
+    const current = read(draft.week);
+    const boughtOf = (item) => current?.list.items.find((i) => i.group === item.group && i.item === item.item)?.bought ?? false;
+    const items = draft.list.items.map((item) => ({ group: item.group, item: item.item, quantity: item.quantity, bought: boughtOf(item) }));
+    const decisions = draft.decisions.map(({ id, question, detail }) => {
+      const previous = current?.decisions.find((d) => d.id === id);
+      const kept = previous && previous.state !== '変更要求' ? { state: previous.state, answer: previous.answer, answeredAt: previous.answeredAt } : fresh;
+      return { id, question, ...(detail ? { detail } : {}), ...kept };
+    });
+    return save({
+      week: draft.week,
+      menu: draft.menu,
+      list: { status: draft.list.status, heldOn: draft.list.heldOn ?? null, items },
+      decisions,
+    });
+  }
 
   /**
    * The athlete's answer. `agree` on the list decision is the only way the list becomes 確定.
@@ -55,5 +81,5 @@ export function openWeeks(workspaceRoot, { now = () => new Date() } = {}) {
   /** @returns {object[]} decisions still waiting for the athlete */
   const pending = (weekId) => read(weekId)?.decisions.filter((d) => d.state === '未決') ?? [];
 
-  return { read, write, decide, markBought, pending };
+  return { read, write, writeDraft, decide, markBought, pending };
 }

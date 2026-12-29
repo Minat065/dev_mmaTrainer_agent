@@ -2,25 +2,27 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { assertContract, ContractError, violations } from '../src/contracts.js';
+import { assertContract, ContractError, extractJson, violations } from '../src/contracts.js';
+import { APP_DIR, fixture, storedWeek } from './support.js';
 
-const APP_DIR = join(import.meta.dirname, '..');
-const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
-const plan = () => readJson(join(APP_DIR, 'fixtures', 'day.plan.json'));
-const week = () => readJson(join(APP_DIR, 'fixtures', 'week.json'));
+const plan = () => fixture('plan.json');
+const week = () => storedWeek();
 
 const morning = (fields) => ({
   sleepHours: 7, weightKg: 70, restingHr: 55, condition: '問題なし', conditionNote: '', symptomTrend: null,
   confirmedTraining: '予定どおり', trainingNote: '', ...fields,
 });
 
-test('the fixtures fit their contracts', () => {
+test('the fixtures fit their contracts: plans as stored, weeks as the coach drafts them', () => {
   assert.deepEqual(violations('plan', plan()), []);
+  assert.deepEqual(violations('plan', fixture('reduce.json')), []);
+  assert.deepEqual(violations('weekDraft', fixture('weekly.json')), []);
+  assert.deepEqual(violations('weekDraft', fixture('weekly-revise.json')), []);
   assert.deepEqual(violations('week', week()), []);
 });
 
 test('the prototype example day fits the plan contract, so the screen and the coach agree on one shape', () => {
-  const example = readJson(join(APP_DIR, '..', 'docs', 'prototypes', 'day.example.json'));
+  const example = JSON.parse(readFileSync(join(APP_DIR, '..', 'docs', 'prototypes', 'day.example.json'), 'utf8'));
   assert.deepEqual(violations('plan', example.plan), []);
 });
 
@@ -77,9 +79,26 @@ test('a held list names the day it was held, and decision ids are unique', () =>
   assert.ok(violations('week', dup).some((e) => e.includes('重複')));
 });
 
+test('the coach may not write 確定: only the athlete agrees', () => {
+  const confirmed = fixture('weekly.json');
+  confirmed.list.status = '確定';
+  assert.ok(violations('weekDraft', confirmed).some((e) => e.includes('list.status')));
+  assert.deepEqual(violations('week', { ...week(), list: { ...week().list, status: '確定' } }), [], 'the stored week may hold 確定');
+});
+
 test('assertContract throws one error that lists every violation', () => {
   assert.throws(
     () => assertContract('morning', { condition: '症状あり' }),
     (error) => error instanceof ContractError && error.errors.length >= 3 && /朝の記録の形が正しくありません/.test(error.message),
   );
+});
+
+test('extractJson takes the whole reply, a fenced block, or the object inside prose, and null otherwise', () => {
+  const object = { a: 1, b: { c: [1, 2] } };
+  const text = JSON.stringify(object, null, 2);
+  assert.deepEqual(extractJson(text), object);
+  assert.deepEqual(extractJson(`計画です。\n\n\`\`\`json\n${text}\n\`\`\`\n\n以上。`), object);
+  assert.deepEqual(extractJson(`計画です。 ${text} 以上。`), object);
+  assert.equal(extractJson('## 計画\n- 起床: 〔時刻〕'), null);
+  assert.equal(extractJson('[1, 2]'), null);
 });

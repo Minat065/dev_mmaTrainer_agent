@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 /**
- * @typedef {{ prompt: string, resume?: string }} EngineInput
+ * `kind` is the job kind. The Claude engine ignores it; the fake engine picks its fixture by it.
+ * @typedef {{ prompt: string, kind: string }} EngineInput
  * @typedef {{ sessionId: string | null, text: string, isError: boolean, error?: string }} EngineResult
  * @typedef {{ kind: string, run: (input: EngineInput) => Promise<EngineResult> }} Engine
  */
@@ -12,10 +13,15 @@ import { join } from 'node:path';
 /** The union of `allowed-tools` in the coaching-* skills, plus Skill itself. */
 const ALLOWED_TOOLS = ['Read', 'Grep', 'Glob', 'Write', 'Edit', 'WebSearch', 'WebFetch', 'Skill'];
 
-/** The space after the skill name stays when `args` is empty, so only a space ever follows the name. */
-export function buildPrompt({ skill, args }, now, timeZone) {
+/**
+ * The skill command, the local time, and what the app knows and the skill cannot compute
+ * (the morning gate). The space after the skill name stays when `args` is empty.
+ * @param {{ skill: string, args: string }} command
+ * @param {string[]} [context] one line each
+ */
+export function buildPrompt({ skill, args }, now, timeZone, context = []) {
   const clock = now.toLocaleString('ja-JP', { timeZone, dateStyle: 'full', timeStyle: 'short' });
-  return `/${skill} ${args}\n現在時刻: ${clock}`;
+  return [`/${skill} ${args}`, `現在時刻: ${clock}`, ...context].join('\n');
 }
 
 /** @returns {EngineResult} */
@@ -29,7 +35,7 @@ function fromSdkResult(message) {
 }
 
 function claudeEngine({ repoRoot }) {
-  return async ({ prompt, resume }) => {
+  return async ({ prompt }) => {
     const { query } = await import('@anthropic-ai/claude-agent-sdk');
     const messages = query({
       prompt,
@@ -38,7 +44,6 @@ function claudeEngine({ repoRoot }) {
         settingSources: ['project'],
         permissionMode: 'dontAsk',
         allowedTools: ALLOWED_TOOLS,
-        resume,
       },
     });
     for await (const message of messages) {
@@ -48,12 +53,11 @@ function claudeEngine({ repoRoot }) {
   };
 }
 
+/** One fixture per job kind: `<kind>.json` for a kind whose reply the app parses, else `<kind>.md`. */
 function fakeEngine({ fixturesDir }) {
-  return async ({ prompt, resume }) => {
-    if (resume) return { sessionId: resume, text: '記録しました。', isError: false };
-    const [, skill, args] = prompt.match(/^\/(\S+) (.*)/);
-    const forArgs = join(fixturesDir, `${skill}.${args}.md`);
-    const fixture = existsSync(forArgs) ? forArgs : join(fixturesDir, `${skill}.md`);
+  return async ({ kind }) => {
+    const asJson = join(fixturesDir, `${kind}.json`);
+    const fixture = existsSync(asJson) ? asJson : join(fixturesDir, `${kind}.md`);
     return { sessionId: `fake-${randomUUID()}`, text: await readFile(fixture, 'utf8'), isError: false };
   };
 }
