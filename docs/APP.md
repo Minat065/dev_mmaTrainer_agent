@@ -213,6 +213,7 @@ Engine.run({ prompt, resume?: sessionId }) -> { sessionId, text, isError, error?
 | A-9 | 通知は題名だけを送る | 外部サービスに計画の本文を渡さない |
 | A-10 | 運用者が常時稼働の端末を持つなら、アプリはそこで動かし、スマートフォンからは Tailscale Serve で到達する。画面の別実装（チャット埋め込み、単一 HTML の配布、ホスト型 Web アプリ）は作らない | 第 11 節。AU-2 を確定した（2026-12-29）。「常時稼働」の条件は A-11 で緩めた |
 | A-11 | アプリは常駐しなくても動く。予定時刻に起きる短命のコマンド（`npm run relay -- tick`、`reply` ほか）が `coaching/app/` の状態を進めて終了する中継モードを持ち、画面の代わりに運用者のチャットへ投稿を中継するエージェントを置く。当面はこの形で、呼び出し側エージェント（Muse）の VM をアプリの置き場所にする | 第 12 節（2026-12-29）。状態の持ち主は変えない（A-5）。画面を別実装しない（A-10）。VM の事実と退けた案は 12.1 と 12.2 |
+| A-12 | Claude 側の機能（Claude Code の Remote Control、クラウドセッション、iPhone アプリの Code タブ、Artifacts）で画面を見る形は採らない。画面は A-10 の端末でだけ見る。それまでは A-11 の中継モードで運用する | 11.6（2026-12-29）。どの機能も iPhone に届けるのは Anthropic のサーバ経由の会話の記録であって、VM の localhost のページではない。VM は受信接続を受けない（12.1） |
 
 ### 8.2 決めていないこと（番号 AU-）
 
@@ -225,6 +226,7 @@ Engine.run({ prompt, resume?: sessionId }) -> { sessionId, text, isError, error?
 | AU-5 | 知識取り込み（research）の既定を有効にするか | 既定は有効。費用が気になる運用者は設定画面で無効にする |
 | AU-6 | 選手が返事をしなかった日の扱い（催促するか） | 催促しない。`coaching-daily-plan` の「記録の催促をしない」規則に合わせた。開いた会話は 24 時間で閉じる |
 | AU-7 | 月次テスト日と期の境界（`coaching-measurement-return`、`coaching-period-design`）の起動 | 予定には入れていない。選手または運用者が会話で始める。月次を予定に入れるなら slot を 1 つ足す |
+| AU-8 | Claude Code の Remote Control を、Muse と並ぶ、または Muse に代わるチャット中継の経路にするか | 画面は見られない（A-12）が、運用者が iPhone の Claude アプリから VM の Claude Code に直接話し、Claude Code が `npm run relay` を実行する形は成立しうる。11.6 の条件（常駐プロセスが要る、VM の置き換えで切れる、初回の対話的な承認が要る）があるので、A-11 の中継が 12.6 の判定で不足と出るまでは試さない |
 
 ---
 
@@ -314,6 +316,24 @@ iPhone では Tailscale アプリを入れて同じ tailnet に参加し、Safar
 - 常時稼働の端末をどれにするか（運用者の手元の機械か、自宅サーバか）。当面は端末を用意せず、第 12 節の形で運用する（AU-2）。
 - `npm start` を常駐させる方法（systemd、launchd、tmux）。端末の OS が決まってから書く。
 - 通知の届け先（AU-3）。この節の形で iPhone で朝の投稿に気づく手段としては、ntfy の iOS アプリに `notify.url` を向けるのが現状の実装で届く唯一の形。第 12 節の形では運用者のチャットが通知を兼ねる。
+
+### 11.6 Claude 側の機能で画面を見られるか（A-12）
+
+作成日: 2026-12-29。運用者の質問「Claude 側に達成できる機能はないか」への回答。前提は、運用者の自宅に回線が無く A-10 の端末を置けないこと、VM は受信接続を受けないこと（12.1、実測）である。
+
+結論は「無い」。画面（`app/public/` を VM のサーバが配る HTML）を iPhone で見るには、iPhone 上のクライアントが VM のサーバに到達する経路が要る。VM は受信接続を受けないので、その経路は Anthropic のサーバを経由する外向きの通信しか残らない。Claude の各機能がその経路で運ぶのは Claude Code の会話の記録（文、ツールの動作、差分）であって、ページではない。したがって画面は A-10 の端末が置けるまで見られない。会話はこれまで通り A-11 で回す。
+
+調べた機能と退けた理由。出典はすべて 2026-12-29 取得。
+
+| 機能 | 事実（出典） | 退けた理由 |
+|---|---|---|
+| Claude Code の Remote Control（VM で `claude remote-control` を動かし、iPhone の Claude アプリの Code タブから操作する） | セッションは VM 上で動き、「外向きの HTTPS だけを使い、受信ポートを開かない」。接続した端末に見えるのは「ターミナルの会話」と差分で、ページの表示には触れていない。Pro、Max などのサブスクリプションで使え、API キーでは使えない。ターミナルを閉じると切れ、SSH 先では tmux か screen の中で動かすよう書かれている。stdin が端末でないと信頼の確認ができず `Workspace not trusted` で終了する（https://code.claude.com/docs/en/remote-control） | 届くのは会話の記録であり、画面ではない。チャット中継の経路としては A-11 と同じ役目になる（AU-8） |
+| Claude Code のクラウドセッション（claude.ai/code、iPhone アプリの Code タブ） | Anthropic 管理の VM で、リポジトリの新しい clone から始まる。サンドボックスのポートやページを端末から開く機能は文書に無い。非活動で VM が回収され、VM にだけあったファイルは戻らない（https://code.claude.com/docs/en/claude-code-on-the-web 、https://code.claude.com/docs/en/cloud-environments） | gitignore 対象の `coaching/` と `profile.md` を持たない。持たせれば個人データをリポジトリ外のサービスに置くことになる（第 7 節、A-5 に反する）。画面も出ない |
+| クラウドセッションから運用者のコンピュータに接続する（Claude Desktop 経由） | 運用者のコンピュータで Claude Desktop を開いたままにする必要がある（https://code.claude.com/docs/en/claude-code-on-the-web） | 自宅に回線が無い現状では成立しない。回線が戻れば A-10 の方が単純で、Claude Desktop も要らない |
+| Claude アプリの Artifacts に画面を出す | Artifacts は Claude アプリの中で描画される 1 枚のページで、このリポジトリのサーバも状態も持たない | 11.2 の 1 行目（画面の模写）と同じ理由。加えて、到達先の VM が受信接続を受けないので、Artifacts からサーバへ通信できたとしても届く先が無い |
+| VM で画面のスクリーンショットを撮り、会話に貼る | VM にブラウザの実行ファイルが無い（`chromium`、`google-chrome` とも未検出。2026-12-29 に VM で確認） | 撮れない。撮れても静止画を見て文で操作する形は画面の操作ではなく、A-11 のチャットと変わらない |
+
+決めたこと: A-12。決めていないこと: AU-8（Remote Control をチャット中継の第 2 経路にするか）。自宅回線が戻った後の手順は 11.3 のままで、本節による変更は無い。
 
 ---
 
