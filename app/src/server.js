@@ -11,6 +11,7 @@ const STATIC_FILES = {
   '/': { url: new URL('../public/index.html', import.meta.url), type: 'text/html' },
   '/app.js': { url: new URL('../public/app.js', import.meta.url), type: 'text/javascript' },
   '/style.css': { url: new URL('../public/style.css', import.meta.url), type: 'text/css' },
+  '/manifest.webmanifest': { url: new URL('../public/manifest.webmanifest', import.meta.url), type: 'application/manifest+json' },
   '/vendor/marked.js': { url: new URL(import.meta.resolve('marked')), type: 'text/javascript' },
 };
 

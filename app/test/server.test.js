@@ -139,6 +139,7 @@ test('the page and its assets are served', async (t) => {
     '/': 'text/html; charset=utf-8',
     '/app.js': 'text/javascript; charset=utf-8',
     '/style.css': 'text/css; charset=utf-8',
+    '/manifest.webmanifest': 'application/manifest+json; charset=utf-8',
     '/vendor/marked.js': 'text/javascript; charset=utf-8',
   };
   for (const [path, type] of Object.entries(types)) {

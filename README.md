@@ -24,6 +24,8 @@ npm start                    # 実エンジン。claude login 済みの端末で
 
 アプリが実行時に書く状態は `coaching/app/` に置かれ、commit されない。
 
+スマートフォンからは、アプリを動かす端末で `tailscale serve --bg 8787` を実行し、tailnet 内の HTTPS URL を開く（`docs/APP.md` 第 11 節）。`npm run check -- <URL>` で動いているアプリの状態を別の端末から読める。
+
 ## スキル検証
 
 `scripts/validate_skills.py` は、`.claude/skills/` 直下の各ディレクトリにある `SKILL.md` が次の 4 つの規則を満たすかを検査する。`SKILL.md` がないディレクトリも違反として報告する。
