@@ -1,0 +1,33 @@
+{
+  "date": "YYYY-MM-DD",
+  "plan": {
+    "producedAt": "ISO 8601",
+    "basis": { "week": "YYYY-Www", "fromLastConfirmed": false },
+    "gate": { "state": "未判定", "reason": "" },
+    "reduction": null,
+    "items": [
+      { "id": "wake", "time": "06:00", "kind": "起床" },
+      { "id": "meal-1", "time": "06:30", "kind": "食事", "text": "〔品目〕", "amount": "〔量〕", "fromStock": false },
+      { "id": "meal-2", "time": "12:30", "kind": "食事", "text": "〔品目〕", "amount": "〔量〕", "fromStock": true },
+      {
+        "id": "training-1",
+        "time": "18:30",
+        "kind": "練習",
+        "sets": [
+          { "exercise": "〔種目 A〕", "weightKg": null, "sets": 3, "reps": 5, "rest": "出力が戻るまで", "unmeasured": false },
+          { "exercise": "〔種目 B〕", "weightKg": null, "sets": 3, "reps": 5, "rest": "呼吸が戻るまで", "unmeasured": false },
+          { "exercise": "〔種目 C〕", "weightKg": null, "sets": 1, "reps": null, "rest": "測定前に完全に回復", "unmeasured": true }
+        ]
+      },
+      { "id": "meal-3", "time": "20:00", "kind": "食事", "text": "〔品目〕", "amount": "〔量〕", "fromStock": false },
+      { "id": "water", "time": "", "kind": "水分", "amount": "〔量〕" },
+      { "id": "sleep", "time": "23:00", "kind": "就寝" }
+    ]
+  },
+  "records": {
+    "morning": null,
+    "evening": null,
+    "strength": [],
+    "deviation": null
+  }
+}

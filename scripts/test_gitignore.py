@@ -29,6 +29,11 @@ MUST_BE_IGNORED = (
     "coaching/app/runs/2026-01-01-morning.json",
     "coaching/app/relay.json",
     "coaching/app/relay.lock",
+    # The domain model (docs/DOMAIN.md section 5) adds athlete-facing JSON here.
+    "coaching/days/2026-01-01.json",
+    "coaching/weeks/2026-W01.json",
+    "coaching/app/jobs/2026-01-01-plan.json",
+    "coaching/app/threads/2026-01-01-day.json",
     "app/node_modules/marked/package.json",
 )
 
