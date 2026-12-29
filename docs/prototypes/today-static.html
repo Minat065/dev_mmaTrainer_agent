@@ -1,0 +1,166 @@
+<!doctype html>
+<!-- render-static.mjs が today.html から生成した静的な写し。手で編集しない。スクリプトは含まない。 -->
+<html lang="ja"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light dark" /><title>今日（試作）の写し</title>
+<style>
+  :root {
+    --bg: #fff; --fg: #111; --muted: #6b7280; --line: #e5e7eb; --card: #f6f7f9; --page: #e9ebef;
+    --accent: #0f766e; --accent-bg: #ccfbf1; --warn: #b45309; --warn-bg: #fef3c7; --bad: #b91c1c; --bad-bg: #fee2e2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b0f14; --fg: #e5e7eb; --muted: #9ca3af; --line: #273040; --card: #141a23; --page: #000;
+      --accent: #5eead4; --accent-bg: #113b36; --warn: #fbbf24; --warn-bg: #3b2a08; --bad: #fca5a5; --bad-bg: #3f1212; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  .switcher { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 8px 12px; border-bottom: 1px dashed var(--line); font-size: 13px; color: var(--muted); background: var(--bg); }
+  .switcher button { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--fg); }
+  .switcher button[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+  .switcher input { font: inherit; font-size: 13px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--fg); }
+  .switcher .label { margin-left: 6px; }
+  /* 端末の中では画面いっぱい。広い画面では iPhone 大の枠に入れて、1 画面に何が収まるかを見せる。 */
+  .frame { position: relative; display: flex; flex-direction: column; height: calc(100vh - 44px); height: calc(100dvh - 44px); background: var(--bg); overflow: hidden; }
+  @media (min-width: 640px) {
+    body { background: var(--page); }
+    .frame { width: 390px; height: 760px; margin: 16px auto; border: 10px solid #1f2937; border-radius: 36px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+    .fold { display: block; }
+  }
+  .fold { display: none; text-align: center; font-size: 12px; color: var(--muted); }
+  header { padding: 14px 16px 10px; display: flex; align-items: baseline; justify-content: space-between; flex: none; }
+  header h1 { margin: 0; font-size: 22px; }
+  .badge { font-size: 13px; padding: 2px 10px; border-radius: 999px; background: var(--card); color: var(--muted); border: 1px solid var(--line); white-space: nowrap; }
+  .badge.pass { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
+  .badge.reduce { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+  main { flex: 1; overflow-y: auto; padding: 0 16px 16px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 8px 0 14px; }
+  .panel h2 { margin: 0 0 8px; font-size: 16px; }
+  .panel.warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+  .panel.error { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); white-space: pre-wrap; font-size: 13px; }
+  .field { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .field:first-of-type { border-top: 0; }
+  .field label { color: var(--muted); font-size: 14px; }
+  .field input[type="number"], .field input[type="time"], .field input[type="text"] { font: inherit; width: 7.5em; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); text-align: right; }
+  .field input[type="text"] { width: 11em; text-align: left; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .chips button { font: inherit; font-size: 14px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+  .chips button[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+  .primary { font: inherit; width: 100%; margin-top: 10px; padding: 10px; border-radius: 10px; border: 0; background: var(--accent); color: #fff; font-weight: 600; }
+  .primary:disabled { opacity: .45; }
+  @media (prefers-color-scheme: dark) { .primary { color: #042f2e; } }
+  .quiet { font: inherit; background: none; border: 0; color: var(--muted); padding: 8px; width: 100%; }
+  .note { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+  .items { list-style: none; margin: 0; padding: 0; }
+  .item { display: grid; grid-template-columns: 3.4em 1fr auto; gap: 8px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
+  .item .time { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .item .kind { font-weight: 600; margin-right: 6px; }
+  .item .amount { display: block; font-size: 14px; color: var(--muted); }
+  .item.past { opacity: .5; }
+  .item.next { background: var(--accent-bg); margin: 0 -10px; padding: 10px; border-radius: 10px; border-top: 0; }
+  .item.next .time { color: var(--accent); font-weight: 700; }
+  .item input[type="checkbox"] { width: 22px; height: 22px; margin-top: 2px; }
+  .stock { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 4px; vertical-align: middle; }
+  table.sets { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 14px; }
+  table.sets td { padding: 4px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  table.sets td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .reps { display: flex; gap: 4px; justify-content: flex-end; margin-top: 4px; }
+  .reps input { font: inherit; width: 2.6em; padding: 2px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); text-align: center; }
+  .empty { padding: 28px 10px; text-align: center; color: var(--muted); }
+  .empty .primary { width: auto; padding: 10px 18px; }
+  .consult { display: block; text-align: center; color: var(--muted); font-size: 14px; margin: 24px 0 8px; }
+  .dock { flex: none; display: flex; gap: 8px; padding: 10px 16px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); }
+  .dock button { flex: 1; font: inherit; padding: 12px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--fg); font-weight: 600; }
+  .dock button.done { color: var(--muted); font-weight: 400; }
+  .focus { text-align: center; padding: 28px 12px 12px; }
+  .focus .big-time { font-size: 15px; color: var(--muted); }
+  .focus .big-kind { font-size: 34px; font-weight: 700; margin: 4px 0; }
+  .focus .big-text { font-size: 20px; }
+  .focus .big-amount { font-size: 15px; color: var(--muted); margin-top: 4px; }
+  .focus table.sets { text-align: left; font-size: 16px; }
+  .nav { display: flex; justify-content: space-between; gap: 8px; margin-top: 18px; }
+  .nav button { font: inherit; flex: 1; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+  .dots { display: flex; gap: 6px; justify-content: center; margin-top: 14px; }
+  .dots span { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+  .dots span.past { background: var(--muted); }
+  .dots span.cur { background: var(--accent); transform: scale(1.3); }
+  .dots span.done { background: var(--accent); }
+  .ago { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .list-table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 6px 0; }
+  .list-table td { padding: 3px 0; border-top: 1px solid var(--line); }
+  .list-table td:last-child { text-align: right; white-space: nowrap; }
+
+  body { background: var(--page); padding: 12px; }
+  .shots { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; }
+  .shot h3 { font-size: 14px; color: var(--fg); max-width: 390px; margin: 0 0 6px; }
+  .shot .frame { width: 390px; height: 760px; margin: 0; border: 10px solid #1f2937; border-radius: 36px; overflow: hidden; }
+  .shot main { overflow: hidden; }
+  .shot .frame.scroll main { overflow-y: auto; }
+  .intro { max-width: 820px; margin: 0 auto 16px; color: var(--fg); font-size: 14px; }
+</style></head><body>
+<div class="intro"><p>docs/DOMAIN.md 6.3 の試作 today.html を 8 つの状態で描画した写し。各枠が iPhone の 1 画面（390 × 760）で、枠の下端より下は実機ではスクロールして見る部分。ボタンは押せない。操作できる版は today.html。値は一般的な見本で、特定の選手の値ではない。</p></div>
+<div class="shots">
+<div class="shot"><h3>1. A 一覧。06:10、起床直後。朝の記録はまだ</h3><div class="frame" id="frame">
+  <header>
+    <h1 id="date-label">1/15（木）</h1>
+    <span id="gate" class="badge">ゲート: 未判定</span>
+  </header>
+  <main id="main"><div class="panel"><h2>朝の記録を入れる</h2><div class="field"><label>睡眠（時間）</label><input type="number" inputmode="decimal" placeholder="例 7"></div><div class="field"><label>起床後排尿後の体重（kg）</label><input type="number" inputmode="decimal" placeholder=""></div><div class="field"><label>起床直後の安静時心拍（任意）</label><input type="number" inputmode="decimal" placeholder=""></div><div class="field"><label>体調</label><div class="chips"><button type="button" aria-pressed="false" disabled="">問題なし</button><button type="button" aria-pressed="false" disabled="">関節の警告</button><button type="button" aria-pressed="false" disabled="">症状あり</button></div></div><div class="field"><label>当日の練習</label><div class="chips"><button type="button" aria-pressed="false" disabled="">予定どおり</button><button type="button" aria-pressed="false" disabled="">変更</button><button type="button" aria-pressed="false" disabled="">なし</button></div></div><button class="primary" disabled="">保存</button><p class="note">入れた瞬間に保存されます。コーチの返事を待ちません。</p></div><ul class="items"><li class="item past"><span class="time">06:00</span><span class="kind">起床</span><span></span></li><li class="item next"><span class="time">06:30</span><div><span class="kind">食事</span>オートミール、卵 2 個、バナナ<span class="amount">オートミール 60 g、バナナ 1 本</span></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">12:30</span><div><span class="kind">食事</span>白米、鶏むね肉、野菜<span class="stock">在庫</span><span class="amount">白米 200 g、鶏むね肉 150 g、野菜 150 g</span></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">16:30</span><div><span class="kind">食事</span>おにぎり、ヨーグルト<span class="amount">おにぎり 1 個、ヨーグルト 1 個</span></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">18:30</span><div><span class="kind">練習</span><table class="sets"><tr><td><div>スクワット</div><div class="note">休息: 出力が戻るまで（最低 3 分）</div></td><td class="num"><div>3 × 5</div><div>80 kg</div><div class="reps"><input type="number" inputmode="numeric" placeholder="5" aria-label="1 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="2 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="3 セット目の回数"></div></td></tr><tr><td><div>ベンチプレス</div><div class="note">休息: 出力が戻るまで（最低 3 分）</div></td><td class="num"><div>3 × 5</div><div>60 kg</div><div class="reps"><input type="number" inputmode="numeric" placeholder="5" aria-label="1 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="2 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="3 セット目の回数"></div></td></tr><tr><td><div>懸垂（加重）</div><div class="note">休息: 測定前に完全に回復</div></td><td class="num"><div>最初のセットで測定</div><div>未測定</div></td></tr></table></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">20:30</span><div><span class="kind">食事</span>白米、鮭、味噌汁、野菜<span class="amount">白米 150 g、鮭 1 切れ、野菜 150 g</span></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">終日</span><div><span class="kind">水分</span><span class="amount">1 日 3 L。練習中に 500 mL</span></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">23:00</span><span class="kind">就寝</span><span></span></li></ul><a class="consult" href="#">この日について相談する</a></main>
+  <div class="dock" id="dock"><button class="" disabled="">夕の記録を入れる</button><button class="" disabled="">決めること 1 件</button></div>
+</div></div>
+<div class="shot"><h3>2. A 一覧。15:00、朝の記録を「問題なし」で保存した後。昼と朝食に済み印</h3><div class="frame" id="frame">
+  <header>
+    <h1 id="date-label">1/15（木）</h1>
+    <span id="gate" class="badge pass">ゲート: 通過</span>
+  </header>
+  <main id="main"><p class="note">安静時心拍は通常帯が未記入のため未判定。体調だけで通過。</p><ul class="items"><li class="item past"><span class="time">06:00</span><span class="kind">起床</span><span></span></li><li class="item past"><span class="time">06:30</span><div><span class="kind">食事</span>オートミール、卵 2 個、バナナ<span class="amount">オートミール 60 g、バナナ 1 本</span></div><input type="checkbox" aria-label="済み" checked=""></li><li class="item past"><span class="time">12:30</span><div><span class="kind">食事</span>白米、鶏むね肉、野菜<span class="stock">在庫</span><span class="amount">白米 200 g、鶏むね肉 150 g、野菜 150 g</span></div><input type="checkbox" aria-label="済み" checked=""></li><li class="item next"><span class="time">16:30</span><div><span class="kind">食事</span>おにぎり、ヨーグルト<span class="amount">おにぎり 1 個、ヨーグルト 1 個</span></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">18:30</span><div><span class="kind">練習</span><table class="sets"><tr><td><div>スクワット</div><div class="note">休息: 出力が戻るまで（最低 3 分）</div></td><td class="num"><div>3 × 5</div><div>80 kg</div><div class="reps"><input type="number" inputmode="numeric" placeholder="5" aria-label="1 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="2 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="3 セット目の回数"></div></td></tr><tr><td><div>ベンチプレス</div><div class="note">休息: 出力が戻るまで（最低 3 分）</div></td><td class="num"><div>3 × 5</div><div>60 kg</div><div class="reps"><input type="number" inputmode="numeric" placeholder="5" aria-label="1 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="2 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="3 セット目の回数"></div></td></tr><tr><td><div>懸垂（加重）</div><div class="note">休息: 測定前に完全に回復</div></td><td class="num"><div>最初のセットで測定</div><div>未測定</div></td></tr></table></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">20:30</span><div><span class="kind">食事</span>白米、鮭、味噌汁、野菜<span class="amount">白米 150 g、鮭 1 切れ、野菜 150 g</span></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">終日</span><div><span class="kind">水分</span><span class="amount">1 日 3 L。練習中に 500 mL</span></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">23:00</span><span class="kind">就寝</span><span></span></li></ul><a class="consult" href="#">この日について相談する</a></main>
+  <div class="dock" id="dock"><button class="" disabled="">夕の記録を入れる（済み 2）</button><button class="" disabled="">決めること 1 件</button></div>
+</div></div>
+<div class="shot"><h3>3. A 一覧。体調を「関節の警告」で保存した後（ゲート: 縮小）</h3><div class="frame" id="frame">
+  <header>
+    <h1 id="date-label">1/15（木）</h1>
+    <span id="gate" class="badge reduce">ゲート: 縮小</span>
+  </header>
+  <main id="main"><p class="panel warn">今日は縮小計画になります。コーチが組み直し中。届くと下の指示が入れ替わります。</p><ul class="items"><li class="item past"><span class="time">06:00</span><span class="kind">起床</span><span></span></li><li class="item past"><span class="time">06:30</span><div><span class="kind">食事</span>オートミール、卵 2 個、バナナ<span class="amount">オートミール 60 g、バナナ 1 本</span></div><input type="checkbox" aria-label="済み"></li><li class="item next"><span class="time">12:30</span><div><span class="kind">食事</span>白米、鶏むね肉、野菜<span class="stock">在庫</span><span class="amount">白米 200 g、鶏むね肉 150 g、野菜 150 g</span></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">16:30</span><div><span class="kind">食事</span>おにぎり、ヨーグルト<span class="amount">おにぎり 1 個、ヨーグルト 1 個</span></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">18:30</span><div><span class="kind">練習</span><table class="sets"><tr><td><div>スクワット</div><div class="note">休息: 出力が戻るまで（最低 3 分）</div></td><td class="num"><div>3 × 5</div><div>80 kg</div><div class="reps"><input type="number" inputmode="numeric" placeholder="5" aria-label="1 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="2 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="3 セット目の回数"></div></td></tr><tr><td><div>ベンチプレス</div><div class="note">休息: 出力が戻るまで（最低 3 分）</div></td><td class="num"><div>3 × 5</div><div>60 kg</div><div class="reps"><input type="number" inputmode="numeric" placeholder="5" aria-label="1 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="2 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="3 セット目の回数"></div></td></tr><tr><td><div>懸垂（加重）</div><div class="note">休息: 測定前に完全に回復</div></td><td class="num"><div>最初のセットで測定</div><div>未測定</div></td></tr></table></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">20:30</span><div><span class="kind">食事</span>白米、鮭、味噌汁、野菜<span class="amount">白米 150 g、鮭 1 切れ、野菜 150 g</span></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">終日</span><div><span class="kind">水分</span><span class="amount">1 日 3 L。練習中に 500 mL</span></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">23:00</span><span class="kind">就寝</span><span></span></li></ul><a class="consult" href="#">この日について相談する</a></main>
+  <div class="dock" id="dock"><button class="" disabled="">夕の記録を入れる</button><button class="" disabled="">決めること 1 件</button></div>
+</div></div>
+<div class="shot"><h3>4. B 次の 1 項目。15:00、朝の記録済み</h3><div class="frame" id="frame">
+  <header>
+    <h1 id="date-label">1/15（木）</h1>
+    <span id="gate" class="badge pass">ゲート: 通過</span>
+  </header>
+  <main id="main"><p class="note">安静時心拍は通常帯が未記入のため未判定。体調だけで通過。</p><div class="panel focus"><div class="big-time">16:30</div><div class="big-kind">食事</div><div class="big-text">おにぎり、ヨーグルト</div><div class="big-amount">おにぎり 1 個、ヨーグルト 1 個</div><div class="ago">あと 1 時間 30 分</div><label style="display: block; margin-top: 12px;"><input type="checkbox" aria-label="済み"> 済み</label><div class="nav"><button disabled="">前へ</button><button disabled="">次へ</button></div><div class="dots"><span class="past"></span><span class="past"></span><span class="past"></span><span class="cur"></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span></div></div><a class="consult" href="#">この日について相談する</a></main>
+  <div class="dock" id="dock"><button class="" disabled="">夕の記録を入れる</button><button class="" disabled="">決めること 1 件</button></div>
+</div></div>
+<div class="shot"><h3>5. B 次の 1 項目。練習の項目まで進めたところ</h3><div class="frame" id="frame">
+  <header>
+    <h1 id="date-label">1/15（木）</h1>
+    <span id="gate" class="badge pass">ゲート: 通過</span>
+  </header>
+  <main id="main"><p class="note">安静時心拍は通常帯が未記入のため未判定。体調だけで通過。</p><div class="panel focus"><div class="big-time">18:30</div><div class="big-kind">練習</div><table class="sets"><tr><td><div>スクワット</div><div class="note">休息: 出力が戻るまで（最低 3 分）</div></td><td class="num"><div>3 × 5</div><div>80 kg</div><div class="reps"><input type="number" inputmode="numeric" placeholder="5" aria-label="1 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="2 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="3 セット目の回数"></div></td></tr><tr><td><div>ベンチプレス</div><div class="note">休息: 出力が戻るまで（最低 3 分）</div></td><td class="num"><div>3 × 5</div><div>60 kg</div><div class="reps"><input type="number" inputmode="numeric" placeholder="5" aria-label="1 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="2 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="3 セット目の回数"></div></td></tr><tr><td><div>懸垂（加重）</div><div class="note">休息: 測定前に完全に回復</div></td><td class="num"><div>最初のセットで測定</div><div>未測定</div></td></tr></table><div class="ago">あと 3 時間 30 分</div><label style="display: block; margin-top: 12px;"><input type="checkbox" aria-label="済み"> 済み</label><div class="nav"><button disabled="">前へ</button><button disabled="">次へ</button></div><div class="dots"><span class="past"></span><span class="past"></span><span class="past"></span><span class=""></span><span class="cur"></span><span class=""></span><span class=""></span><span class=""></span></div></div><a class="consult" href="#">この日について相談する</a></main>
+  <div class="dock" id="dock"><button class="" disabled="">夕の記録を入れる</button><button class="" disabled="">決めること 1 件</button></div>
+</div></div>
+<div class="shot"><h3>6. 夕の記録を開いたところ（済み印から埋まる）</h3><div class="frame" id="frame">
+  <header>
+    <h1 id="date-label">1/15（木）</h1>
+    <span id="gate" class="badge pass">ゲート: 通過</span>
+  </header>
+  <main id="main"><div class="panel"><h2>夕の記録を入れる</h2><p class="note">済み: 食事（06:30）、食事（12:30）、練習（18:30）</p><p class="note">未実施: 食事（16:30）、食事（20:30）</p><div class="field"><label>食事</label><div class="chips"><button type="button" aria-pressed="false" disabled="">献立どおり</button><button type="button" aria-pressed="false" disabled="">差分あり</button></div></div><div class="field"><label>疲労</label><div class="chips"><button type="button" aria-pressed="false" disabled="">軽い</button><button type="button" aria-pressed="false" disabled="">普通</button><button type="button" aria-pressed="false" disabled="">重い</button></div></div><div class="field"><label>就寝予定</label><input type="time"></div><button class="primary" disabled="">保存</button><button class="quiet" disabled="">閉じる</button></div><p class="note">安静時心拍は通常帯が未記入のため未判定。体調だけで通過。</p><ul class="items"><li class="item past"><span class="time">06:00</span><span class="kind">起床</span><span></span></li><li class="item past"><span class="time">06:30</span><div><span class="kind">食事</span>オートミール、卵 2 個、バナナ<span class="amount">オートミール 60 g、バナナ 1 本</span></div><input type="checkbox" aria-label="済み" checked=""></li><li class="item past"><span class="time">12:30</span><div><span class="kind">食事</span>白米、鶏むね肉、野菜<span class="stock">在庫</span><span class="amount">白米 200 g、鶏むね肉 150 g、野菜 150 g</span></div><input type="checkbox" aria-label="済み" checked=""></li><li class="item past"><span class="time">16:30</span><div><span class="kind">食事</span>おにぎり、ヨーグルト<span class="amount">おにぎり 1 個、ヨーグルト 1 個</span></div><input type="checkbox" aria-label="済み"></li><li class="item past"><span class="time">18:30</span><div><span class="kind">練習</span><table class="sets"><tr><td><div>スクワット</div><div class="note">休息: 出力が戻るまで（最低 3 分）</div></td><td class="num"><div>3 × 5</div><div>80 kg</div><div class="reps"><input type="number" inputmode="numeric" placeholder="5" aria-label="1 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="2 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="3 セット目の回数"></div></td></tr><tr><td><div>ベンチプレス</div><div class="note">休息: 出力が戻るまで（最低 3 分）</div></td><td class="num"><div>3 × 5</div><div>60 kg</div><div class="reps"><input type="number" inputmode="numeric" placeholder="5" aria-label="1 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="2 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="3 セット目の回数"></div></td></tr><tr><td><div>懸垂（加重）</div><div class="note">休息: 測定前に完全に回復</div></td><td class="num"><div>最初のセットで測定</div><div>未測定</div></td></tr></table></div><input type="checkbox" aria-label="済み" checked=""></li><li class="item past"><span class="time">20:30</span><div><span class="kind">食事</span>白米、鮭、味噌汁、野菜<span class="amount">白米 150 g、鮭 1 切れ、野菜 150 g</span></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">終日</span><div><span class="kind">水分</span><span class="amount">1 日 3 L。練習中に 500 mL</span></div><input type="checkbox" aria-label="済み"></li><li class="item next"><span class="time">23:00</span><span class="kind">就寝</span><span></span></li></ul><a class="consult" href="#">この日について相談する</a></main>
+  <div class="dock" id="dock"><button class="" disabled="">夕の記録を入れる（済み 3）</button><button class="" disabled="">決めること 1 件</button></div>
+</div></div>
+<div class="shot"><h3>7. 決めることを開いたところ（調達リストに同意するか）</h3><div class="frame" id="frame">
+  <header>
+    <h1 id="date-label">1/15（木）</h1>
+    <span id="gate" class="badge pass">ゲート: 通過</span>
+  </header>
+  <main id="main"><div class="panel"><h2>決めること（2026-W03）</h2><div><p>来週の調達リストはこれでよいか（状態: 下書き）</p><table class="list-table"><tr><td>主食</td><td>白米</td><td>5 kg</td></tr><tr><td>主食</td><td>オートミール</td><td>1 kg</td></tr><tr><td>たんぱく源</td><td>鶏むね肉</td><td>2 kg</td></tr><tr><td>たんぱく源</td><td>卵</td><td>20 個</td></tr><tr><td>たんぱく源</td><td>鮭</td><td>4 切れ</td></tr><tr><td>飲料</td><td>牛乳</td><td>2 L</td></tr><tr><td>野菜</td><td>ブロッコリー</td><td>3 株</td></tr><tr><td>野菜</td><td>バナナ</td><td>7 本</td></tr></table><div class="chips"><button type="button" disabled="">同意</button><button type="button" disabled="">変更を求める</button></div></div><button class="quiet" disabled="">閉じる</button></div><p class="note">安静時心拍は通常帯が未記入のため未判定。体調だけで通過。</p><ul class="items"><li class="item past"><span class="time">06:00</span><span class="kind">起床</span><span></span></li><li class="item past"><span class="time">06:30</span><div><span class="kind">食事</span>オートミール、卵 2 個、バナナ<span class="amount">オートミール 60 g、バナナ 1 本</span></div><input type="checkbox" aria-label="済み"></li><li class="item past"><span class="time">12:30</span><div><span class="kind">食事</span>白米、鶏むね肉、野菜<span class="stock">在庫</span><span class="amount">白米 200 g、鶏むね肉 150 g、野菜 150 g</span></div><input type="checkbox" aria-label="済み"></li><li class="item next"><span class="time">16:30</span><div><span class="kind">食事</span>おにぎり、ヨーグルト<span class="amount">おにぎり 1 個、ヨーグルト 1 個</span></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">18:30</span><div><span class="kind">練習</span><table class="sets"><tr><td><div>スクワット</div><div class="note">休息: 出力が戻るまで（最低 3 分）</div></td><td class="num"><div>3 × 5</div><div>80 kg</div><div class="reps"><input type="number" inputmode="numeric" placeholder="5" aria-label="1 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="2 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="3 セット目の回数"></div></td></tr><tr><td><div>ベンチプレス</div><div class="note">休息: 出力が戻るまで（最低 3 分）</div></td><td class="num"><div>3 × 5</div><div>60 kg</div><div class="reps"><input type="number" inputmode="numeric" placeholder="5" aria-label="1 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="2 セット目の回数"><input type="number" inputmode="numeric" placeholder="5" aria-label="3 セット目の回数"></div></td></tr><tr><td><div>懸垂（加重）</div><div class="note">休息: 測定前に完全に回復</div></td><td class="num"><div>最初のセットで測定</div><div>未測定</div></td></tr></table></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">20:30</span><div><span class="kind">食事</span>白米、鮭、味噌汁、野菜<span class="amount">白米 150 g、鮭 1 切れ、野菜 150 g</span></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">終日</span><div><span class="kind">水分</span><span class="amount">1 日 3 L。練習中に 500 mL</span></div><input type="checkbox" aria-label="済み"></li><li class="item"><span class="time">23:00</span><span class="kind">就寝</span><span></span></li></ul><a class="consult" href="#">この日について相談する</a></main>
+  <div class="dock" id="dock"><button class="" disabled="">夕の記録を入れる</button><button class="" disabled="">決めること 1 件</button></div>
+</div></div>
+<div class="shot"><h3>8. 計画未着</h3><div class="frame" id="frame">
+  <header>
+    <h1 id="date-label">1/15（木）</h1>
+    <span id="gate" class="badge">ゲート: 未判定</span>
+  </header>
+  <main id="main"><div class="empty"><p>今日の指示が届いていません。</p><p class="note">理由: 予定の時刻にコーチの作業が失敗した（接続の失敗）</p><button class="primary" disabled="">今すぐ組む</button></div></main>
+  <div class="dock" id="dock"><button class="" disabled="">夕の記録を入れる</button><button class="" disabled="">決めること 1 件</button></div>
+</div></div>
+</div></body></html>

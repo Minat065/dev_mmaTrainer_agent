@@ -1,26 +1,28 @@
 {
-  "date": "YYYY-MM-DD",
+  "_note": "見本の値。一般的な教科書的な量と重量であり、特定の選手の値ではない。docs/DOMAIN.md 5.1 の形。",
+  "date": "2026-01-15",
   "plan": {
-    "producedAt": "ISO 8601",
-    "basis": { "week": "YYYY-Www", "fromLastConfirmed": false },
+    "producedAt": "2026-01-15T05:02:00+09:00",
+    "basis": { "week": "2026-W03", "fromLastConfirmed": false },
     "gate": { "state": "未判定", "reason": "" },
     "reduction": null,
     "items": [
       { "id": "wake", "time": "06:00", "kind": "起床" },
-      { "id": "meal-1", "time": "06:30", "kind": "食事", "text": "〔品目〕", "amount": "〔量〕", "fromStock": false },
-      { "id": "meal-2", "time": "12:30", "kind": "食事", "text": "〔品目〕", "amount": "〔量〕", "fromStock": true },
+      { "id": "meal-1", "time": "06:30", "kind": "食事", "text": "オートミール、卵 2 個、バナナ", "amount": "オートミール 60 g、バナナ 1 本", "fromStock": false },
+      { "id": "meal-2", "time": "12:30", "kind": "食事", "text": "白米、鶏むね肉、野菜", "amount": "白米 200 g、鶏むね肉 150 g、野菜 150 g", "fromStock": true },
+      { "id": "snack", "time": "16:30", "kind": "食事", "text": "おにぎり、ヨーグルト", "amount": "おにぎり 1 個、ヨーグルト 1 個", "fromStock": false },
       {
         "id": "training-1",
         "time": "18:30",
         "kind": "練習",
         "sets": [
-          { "exercise": "〔種目 A〕", "weightKg": null, "sets": 3, "reps": 5, "rest": "出力が戻るまで", "unmeasured": false },
-          { "exercise": "〔種目 B〕", "weightKg": null, "sets": 3, "reps": 5, "rest": "呼吸が戻るまで", "unmeasured": false },
-          { "exercise": "〔種目 C〕", "weightKg": null, "sets": 1, "reps": null, "rest": "測定前に完全に回復", "unmeasured": true }
+          { "exercise": "スクワット", "weightKg": 80, "sets": 3, "reps": 5, "rest": "出力が戻るまで（最低 3 分）", "unmeasured": false },
+          { "exercise": "ベンチプレス", "weightKg": 60, "sets": 3, "reps": 5, "rest": "出力が戻るまで（最低 3 分）", "unmeasured": false },
+          { "exercise": "懸垂（加重）", "weightKg": null, "sets": 1, "reps": null, "rest": "測定前に完全に回復", "unmeasured": true }
         ]
       },
-      { "id": "meal-3", "time": "20:00", "kind": "食事", "text": "〔品目〕", "amount": "〔量〕", "fromStock": false },
-      { "id": "water", "time": "", "kind": "水分", "amount": "〔量〕" },
+      { "id": "meal-3", "time": "20:30", "kind": "食事", "text": "白米、鮭、味噌汁、野菜", "amount": "白米 150 g、鮭 1 切れ、野菜 150 g", "fromStock": false },
+      { "id": "water", "time": "", "kind": "水分", "amount": "1 日 3 L。練習中に 500 mL" },
       { "id": "sleep", "time": "23:00", "kind": "就寝" }
     ]
   },

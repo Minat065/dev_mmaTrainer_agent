@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- 使い捨ての試作。docs/DOMAIN.md 6.3 の「今日」画面の方向を決めるためのもので、本番のコードではない。値はすべて記入欄（〔 〕）。 -->
+<!-- 使い捨ての試作。docs/DOMAIN.md 6.3 の「今日」画面の方向を決めるためのもので、本番のコードではない。値は一般的な見本で、特定の選手の値ではない。 -->
 <html lang="ja">
 <head>
 <meta charset="utf-8" />
@@ -8,370 +8,452 @@
 <title>今日（試作）</title>
 <style>
   :root {
-    --bg: #fff; --fg: #111; --muted: #6b7280; --line: #e5e7eb; --card: #f6f7f9;
+    --bg: #fff; --fg: #111; --muted: #6b7280; --line: #e5e7eb; --card: #f6f7f9; --page: #e9ebef;
     --accent: #0f766e; --accent-bg: #ccfbf1; --warn: #b45309; --warn-bg: #fef3c7; --bad: #b91c1c; --bad-bg: #fee2e2;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #0b0f14; --fg: #e5e7eb; --muted: #9ca3af; --line: #273040; --card: #141a23;
+    :root { --bg: #0b0f14; --fg: #e5e7eb; --muted: #9ca3af; --line: #273040; --card: #141a23; --page: #000;
       --accent: #5eead4; --accent-bg: #113b36; --warn: #fbbf24; --warn-bg: #3b2a08; --bad: #fca5a5; --bad-bg: #3f1212; }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
-  .frame { max-width: 420px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; }
-  .switcher { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 12px; border-bottom: 1px dashed var(--line); font-size: 13px; color: var(--muted); }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  .switcher { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 8px 12px; border-bottom: 1px dashed var(--line); font-size: 13px; color: var(--muted); background: var(--bg); }
   .switcher button { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--fg); }
   .switcher button[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
-  .switcher .label { align-self: center; margin-right: 2px; }
-  header { padding: 14px 16px 10px; display: flex; align-items: baseline; justify-content: space-between; }
+  .switcher input { font: inherit; font-size: 13px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--fg); }
+  .switcher .label { margin-left: 6px; }
+  /* 端末の中では画面いっぱい。広い画面では iPhone 大の枠に入れて、1 画面に何が収まるかを見せる。 */
+  .frame { position: relative; display: flex; flex-direction: column; height: calc(100vh - 44px); height: calc(100dvh - 44px); background: var(--bg); overflow: hidden; }
+  @media (min-width: 640px) {
+    body { background: var(--page); }
+    .frame { width: 390px; height: 760px; margin: 16px auto; border: 10px solid #1f2937; border-radius: 36px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+    .fold { display: block; }
+  }
+  .fold { display: none; text-align: center; font-size: 12px; color: var(--muted); }
+  header { padding: 14px 16px 10px; display: flex; align-items: baseline; justify-content: space-between; flex: none; }
   header h1 { margin: 0; font-size: 22px; }
-  .badge { font-size: 13px; padding: 2px 10px; border-radius: 999px; background: var(--card); color: var(--muted); border: 1px solid var(--line); }
+  .badge { font-size: 13px; padding: 2px 10px; border-radius: 999px; background: var(--card); color: var(--muted); border: 1px solid var(--line); white-space: nowrap; }
   .badge.pass { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
   .badge.reduce { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
-  main { flex: 1; padding: 0 16px 120px; }
+  main { flex: 1; overflow-y: auto; padding: 0 16px 16px; }
   .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 8px 0 14px; }
   .panel h2 { margin: 0 0 8px; font-size: 16px; }
-  .panel summary { cursor: pointer; font-weight: 600; }
+  .panel.warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+  .panel.error { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); white-space: pre-wrap; font-size: 13px; }
   .field { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
   .field:first-of-type { border-top: 0; }
   .field label { color: var(--muted); font-size: 14px; }
-  .field input[type="number"], .field input[type="time"], .field input[type="text"] { font: inherit; width: 9em; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); text-align: right; }
-  .field input[type="text"] { width: 12em; text-align: left; }
+  .field input[type="number"], .field input[type="time"], .field input[type="text"] { font: inherit; width: 7.5em; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); text-align: right; }
+  .field input[type="text"] { width: 11em; text-align: left; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   .chips button { font: inherit; font-size: 14px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
   .chips button[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
   .primary { font: inherit; width: 100%; margin-top: 10px; padding: 10px; border-radius: 10px; border: 0; background: var(--accent); color: #fff; font-weight: 600; }
+  .primary:disabled { opacity: .45; }
   @media (prefers-color-scheme: dark) { .primary { color: #042f2e; } }
+  .quiet { font: inherit; background: none; border: 0; color: var(--muted); padding: 8px; width: 100%; }
   .note { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
   .items { list-style: none; margin: 0; padding: 0; }
   .item { display: grid; grid-template-columns: 3.4em 1fr auto; gap: 8px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
   .item .time { font-variant-numeric: tabular-nums; color: var(--muted); }
   .item .kind { font-weight: 600; margin-right: 6px; }
+  .item .amount { display: block; font-size: 14px; color: var(--muted); }
   .item.past { opacity: .5; }
   .item.next { background: var(--accent-bg); margin: 0 -10px; padding: 10px; border-radius: 10px; border-top: 0; }
   .item.next .time { color: var(--accent); font-weight: 700; }
   .item input[type="checkbox"] { width: 22px; height: 22px; margin-top: 2px; }
-  .stock { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+  .stock { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 4px; vertical-align: middle; }
   table.sets { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 14px; }
   table.sets td { padding: 4px 0; border-top: 1px solid var(--line); vertical-align: top; }
   table.sets td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .reps { display: flex; gap: 4px; justify-content: flex-end; }
+  .reps { display: flex; gap: 4px; justify-content: flex-end; margin-top: 4px; }
   .reps input { font: inherit; width: 2.6em; padding: 2px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); text-align: center; }
   .empty { padding: 28px 10px; text-align: center; color: var(--muted); }
   .empty .primary { width: auto; padding: 10px 18px; }
   .consult { display: block; text-align: center; color: var(--muted); font-size: 14px; margin: 24px 0 8px; }
-  .dock { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
-  .dock .row { max-width: 388px; margin: 0 auto; display: flex; gap: 8px; }
+  .dock { flex: none; display: flex; gap: 8px; padding: 10px 16px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); }
   .dock button { flex: 1; font: inherit; padding: 12px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--fg); font-weight: 600; }
   .dock button.done { color: var(--muted); font-weight: 400; }
   .focus { text-align: center; padding: 28px 12px 12px; }
   .focus .big-time { font-size: 15px; color: var(--muted); }
   .focus .big-kind { font-size: 34px; font-weight: 700; margin: 4px 0; }
   .focus .big-text { font-size: 20px; }
+  .focus .big-amount { font-size: 15px; color: var(--muted); margin-top: 4px; }
   .focus table.sets { text-align: left; font-size: 16px; }
   .nav { display: flex; justify-content: space-between; gap: 8px; margin-top: 18px; }
-  .nav button { font: inherit; flex: 1; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+  .nav button { font: inherit; flex: 1; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
   .dots { display: flex; gap: 6px; justify-content: center; margin-top: 14px; }
   .dots span { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
   .dots span.past { background: var(--muted); }
   .dots span.cur { background: var(--accent); transform: scale(1.3); }
   .dots span.done { background: var(--accent); }
   .ago { font-size: 13px; color: var(--muted); margin-top: 8px; }
-  dialog { border: 0; border-radius: 16px; padding: 0; width: min(92vw, 400px); background: var(--bg); color: var(--fg); }
-  dialog::backdrop { background: rgba(0,0,0,.4); }
-  dialog .panel { margin: 0; border: 0; border-radius: 16px; }
-  .quiet { font: inherit; background: none; border: 0; color: var(--muted); padding: 8px; width: 100%; }
+  .list-table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 6px 0; }
+  .list-table td { padding: 3px 0; border-top: 1px solid var(--line); }
+  .list-table td:last-child { text-align: right; white-space: nowrap; }
 </style>
 </head>
 <body>
-<div class="frame">
-  <div class="switcher" id="switcher">
-    <span class="label">案</span>
-    <button data-variant="A" aria-pressed="true">A 一覧</button>
-    <button data-variant="B" aria-pressed="false">B 次の 1 項目</button>
-    <span class="label" style="margin-left:8px">状態</span>
-    <button data-state="plan" aria-pressed="true">計画あり</button>
-    <button data-state="none" aria-pressed="false">計画未着</button>
-    <span class="label" style="margin-left:8px">今の時刻</span>
-    <input id="clock" type="time" value="15:00" style="font:inherit;font-size:13px;padding:2px 6px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)" />
-  </div>
+<div class="switcher" id="switcher">
+  <span>案</span>
+  <button data-variant="A" aria-pressed="true">A 一覧</button>
+  <button data-variant="B" aria-pressed="false">B 次の 1 項目</button>
+  <span class="label">状態</span>
+  <button data-state="plan" aria-pressed="true">計画あり</button>
+  <button data-state="none" aria-pressed="false">計画未着</button>
+  <span class="label">今の時刻</span>
+  <input id="clock" type="time" value="15:00" />
+</div>
+<div class="frame" id="frame">
   <header>
     <h1 id="date-label">今日</h1>
     <span id="gate" class="badge">ゲート: 未判定</span>
   </header>
-  <main id="main"></main>
+  <main id="main"><p class="note">読み込み中。ここに何も出ないときは、スクリプトが止まっています。</p></main>
+  <div class="dock" id="dock"></div>
 </div>
-<div class="dock" id="dock"><div class="row"></div></div>
-<dialog id="dialog"></dialog>
+<p class="fold">枠の下端が iPhone の 1 画面の下端。中はスクロールする。</p>
 
 <script type="application/json" id="day-json">
 {
-  "date": "YYYY-MM-DD",
+  "_note": "見本の値。一般的な教科書的な量と重量であり、特定の選手の値ではない。docs/DOMAIN.md 5.1 の形。",
+  "date": "2026-01-15",
   "plan": {
-    "producedAt": "ISO 8601",
-    "basis": { "week": "YYYY-Www", "fromLastConfirmed": false },
+    "producedAt": "2026-01-15T05:02:00+09:00",
+    "basis": { "week": "2026-W03", "fromLastConfirmed": false },
     "gate": { "state": "未判定", "reason": "" },
     "reduction": null,
     "items": [
       { "id": "wake", "time": "06:00", "kind": "起床" },
-      { "id": "meal-1", "time": "06:30", "kind": "食事", "text": "〔品目〕", "amount": "〔量〕", "fromStock": false },
-      { "id": "meal-2", "time": "12:30", "kind": "食事", "text": "〔品目〕", "amount": "〔量〕", "fromStock": true },
-      { "id": "training-1", "time": "18:30", "kind": "練習",
+      { "id": "meal-1", "time": "06:30", "kind": "食事", "text": "オートミール、卵 2 個、バナナ", "amount": "オートミール 60 g、バナナ 1 本", "fromStock": false },
+      { "id": "meal-2", "time": "12:30", "kind": "食事", "text": "白米、鶏むね肉、野菜", "amount": "白米 200 g、鶏むね肉 150 g、野菜 150 g", "fromStock": true },
+      { "id": "snack", "time": "16:30", "kind": "食事", "text": "おにぎり、ヨーグルト", "amount": "おにぎり 1 個、ヨーグルト 1 個", "fromStock": false },
+      {
+        "id": "training-1",
+        "time": "18:30",
+        "kind": "練習",
         "sets": [
-          { "exercise": "〔種目 A〕", "weightKg": null, "sets": 3, "reps": 5, "rest": "出力が戻るまで", "unmeasured": false },
-          { "exercise": "〔種目 B〕", "weightKg": null, "sets": 3, "reps": 5, "rest": "呼吸が戻るまで", "unmeasured": false },
-          { "exercise": "〔種目 C〕", "weightKg": null, "sets": 1, "reps": null, "rest": "測定前に完全に回復", "unmeasured": true }
-        ] },
-      { "id": "meal-3", "time": "20:00", "kind": "食事", "text": "〔品目〕", "amount": "〔量〕", "fromStock": false },
-      { "id": "water", "time": "", "kind": "水分", "amount": "〔量〕" },
+          { "exercise": "スクワット", "weightKg": 80, "sets": 3, "reps": 5, "rest": "出力が戻るまで（最低 3 分）", "unmeasured": false },
+          { "exercise": "ベンチプレス", "weightKg": 60, "sets": 3, "reps": 5, "rest": "出力が戻るまで（最低 3 分）", "unmeasured": false },
+          { "exercise": "懸垂（加重）", "weightKg": null, "sets": 1, "reps": null, "rest": "測定前に完全に回復", "unmeasured": true }
+        ]
+      },
+      { "id": "meal-3", "time": "20:30", "kind": "食事", "text": "白米、鮭、味噌汁、野菜", "amount": "白米 150 g、鮭 1 切れ、野菜 150 g", "fromStock": false },
+      { "id": "water", "time": "", "kind": "水分", "amount": "1 日 3 L。練習中に 500 mL" },
       { "id": "sleep", "time": "23:00", "kind": "就寝" }
     ]
   },
-  "records": { "morning": null, "evening": null, "strength": [], "deviation": null }
+  "records": {
+    "morning": null,
+    "evening": null,
+    "strength": [],
+    "deviation": null
+  }
 }
 </script>
 
 <script>
-// 使い捨ての試作。構造より見た目の確認を優先している。
-const WEEK_STUB = { decisions: [{ id: 'list', question: 'この調達リストでよいか', state: '未決' }] };
-const CONDITIONS = ['問題なし', '関節の警告', '症状あり'];
-const TRAININGS = ['予定どおり', '変更', 'なし'];
-const FOODS = ['献立どおり', '差分あり'];
-const FATIGUES = ['軽い', '普通', '重い'];
-
-let day = JSON.parse(document.getElementById('day-json').textContent);
-let variant = 'A';
-let planState = 'plan';
-let focusIndex = null;
-const checked = new Set();
-const repsDone = {};
-
-fetch('day.example.json').then(r => r.ok ? r.json() : null).then(d => { if (d) { day = d; render(); } }).catch(() => {});
-
-const $ = (id) => document.getElementById(id);
-function el(tag, props, ...children) {
-  const n = Object.assign(document.createElement(tag), props || {});
-  for (const c of children.flat()) if (c !== null && c !== undefined && c !== false) n.append(c);
-  return n;
-}
-const nowMinutes = () => { const [h, m] = $('clock').value.split(':').map(Number); return h * 60 + m; };
-const toMinutes = (t) => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m; };
-
-// docs/DOMAIN.md 5.4。帯が無いので心拍は未判定、症状の方向だけで判定する。
-function gate(morning) {
-  if (!morning) return { state: '未判定', hr: '未判定' };
-  const ok = morning.condition === '問題なし';
-  return { state: ok ? '通過' : '縮小', hr: morning.restingHr == null ? '未判定' : '帯が未記入のため未判定' };
-}
-
-function nextIndex() {
-  const timed = day.plan.items.map((it, i) => ({ i, t: toMinutes(it.time) })).filter(x => x.t !== null);
-  const now = nowMinutes();
-  const up = timed.find(x => x.t >= now);
-  return up ? up.i : timed[timed.length - 1].i;
-}
-
-function chips(options, current, onPick) {
-  return el('div', { className: 'chips' }, options.map(o => {
-    const b = el('button', { type: 'button', textContent: o });
-    b.setAttribute('aria-pressed', o === current);
-    b.onclick = () => onPick(o);
-    return b;
-  }));
-}
-
-function setsTable(item, editable) {
-  return el('table', { className: 'sets' }, item.sets.map((s, k) => {
-    const key = `${item.id}:${k}`;
-    const weight = s.unmeasured ? '未測定' : (s.weightKg == null ? '〔kg〕' : `${s.weightKg} kg`);
-    const scheme = s.unmeasured ? '最初のセットで測定' : `${s.sets} × ${s.reps}`;
-    const reps = editable && !s.unmeasured
-      ? el('div', { className: 'reps' }, Array.from({ length: s.sets }, (_, j) => {
-          const inp = el('input', { type: 'number', inputMode: 'numeric', placeholder: String(s.reps), value: repsDone[key]?.[j] ?? '' });
-          inp.onchange = () => { (repsDone[key] ||= [])[j] = inp.value; };
-          return inp;
-        }))
-      : null;
-    return el('tr', {},
-      el('td', {}, el('div', {}, s.exercise), el('div', { className: 'note', textContent: `休息: ${s.rest}` })),
-      el('td', { className: 'num' }, el('div', { textContent: scheme }), el('div', { textContent: weight }), reps));
-  }));
-}
-
-function itemBody(item, editable) {
-  if (item.kind === '食事') return el('span', {}, el('span', { className: 'kind', textContent: item.kind }), `${item.text} ${item.amount}`, item.fromStock && el('span', { className: 'stock', textContent: '在庫' }));
-  if (item.kind === '水分') return el('span', {}, el('span', { className: 'kind', textContent: item.kind }), item.amount);
-  if (item.kind === '練習') return el('div', {}, el('span', { className: 'kind', textContent: item.kind }), setsTable(item, editable));
-  return el('span', { className: 'kind', textContent: item.kind });
-}
-
-function checkbox(item) {
-  if (item.kind === '起床' || item.kind === '就寝') return el('span');
-  const c = el('input', { type: 'checkbox', checked: checked.has(item.id), ariaLabel: '済み' });
-  c.onchange = () => { c.checked ? checked.add(item.id) : checked.delete(item.id); renderDock(); };
-  return c;
-}
-
-// 朝の記録。4 項目だけ。
-function morningPanel() {
-  const draft = { sleepHours: null, weightKg: null, restingHr: null, condition: null, conditionNote: '', confirmedTraining: null };
-  const panel = el('div', { className: 'panel' });
-  const rerender = () => {
-    panel.replaceChildren(
-      el('h2', { textContent: '朝の記録を入れる' }),
-      field('睡眠（時間）', numInput('h', v => draft.sleepHours = v)),
-      field('起床後排尿後の体重（kg）', numInput('kg', v => draft.weightKg = v)),
-      field('起床直後の安静時心拍（任意）', numInput('bpm', v => draft.restingHr = v)),
-      field('体調', chips(CONDITIONS, draft.condition, o => { draft.condition = o; rerender(); })),
-      draft.condition && draft.condition !== '問題なし' && field('どこに、何が', textInput('〔部位と兆候〕', v => draft.conditionNote = v)),
-      field('当日の練習', chips(TRAININGS, draft.confirmedTraining, o => { draft.confirmedTraining = o; rerender(); })),
-      Object.assign(el('button', { className: 'primary', textContent: '保存', disabled: !draft.condition || !draft.confirmedTraining }), {
-        onclick: () => { day.records.morning = { ...draft, at: 'now', late: false }; render(); },
-      }),
-      el('p', { className: 'note', textContent: '入れた瞬間に保存されます。コーチの返事を待ちません。' }),
-    );
+// 使い捨ての試作。見た目の確認を優先し、構造は粗い。外部への通信は一切しない（埋め込みデータだけで描く）。
+(function () {
+  var WEEK = {
+    id: '2026-W03',
+    list: {
+      status: '下書き',
+      items: [
+        { group: '主食', item: '白米', quantity: '5 kg' },
+        { group: '主食', item: 'オートミール', quantity: '1 kg' },
+        { group: 'たんぱく源', item: '鶏むね肉', quantity: '2 kg' },
+        { group: 'たんぱく源', item: '卵', quantity: '20 個' },
+        { group: 'たんぱく源', item: '鮭', quantity: '4 切れ' },
+        { group: '飲料', item: '牛乳', quantity: '2 L' },
+        { group: '野菜', item: 'ブロッコリー', quantity: '3 株' },
+        { group: '野菜', item: 'バナナ', quantity: '7 本' }
+      ]
+    },
+    decisions: [
+      { id: 'list', question: '来週の調達リストはこれでよいか', state: '未決' }
+    ]
   };
-  rerender();
-  return panel;
-}
-function field(label, control) { return el('div', { className: 'field' }, el('label', { textContent: label }), control); }
-function numInput(placeholder, on) { const i = el('input', { type: 'number', inputMode: 'decimal', placeholder }); i.onchange = () => on(i.value === '' ? null : Number(i.value)); return i; }
-function textInput(placeholder, on) { const i = el('input', { type: 'text', placeholder }); i.onchange = () => on(i.value); return i; }
+  var CONDITIONS = ['問題なし', '関節の警告', '症状あり'];
+  var TRAININGS = ['予定どおり', '変更', 'なし'];
+  var FOODS = ['献立どおり', '差分あり'];
+  var FATIGUES = ['軽い', '普通', '重い'];
 
-// 夕の記録。練習と食事は済み印から埋まっている。
-function eveningDialog() {
-  const draft = { food: null, foodNote: '', fatigue: null, bedtime: '', note: '' };
-  const doneItems = day.plan.items.filter(it => checked.has(it.id));
-  const notDone = day.plan.items.filter(it => !checked.has(it.id) && !['起床', '就寝', '水分'].includes(it.kind));
-  const box = el('div', { className: 'panel' });
-  const rerender = () => box.replaceChildren(
-    el('h2', { textContent: '夕の記録を入れる' }),
-    el('p', { className: 'note', textContent: `済み: ${doneItems.length ? doneItems.map(i => i.kind === '練習' ? '練習' : `${i.kind}（${i.time}）`).join('、') : 'なし'}` }),
-    el('p', { className: 'note', textContent: `未実施: ${notDone.length ? notDone.map(i => `${i.kind}（${i.time}）`).join('、') : 'なし'}` }),
-    field('食事', chips(FOODS, draft.food, o => { draft.food = o; rerender(); })),
-    draft.food === '差分あり' && field('何が違ったか', textInput('〔差分〕', v => draft.foodNote = v)),
-    field('疲労', chips(FATIGUES, draft.fatigue, o => { draft.fatigue = o; rerender(); })),
-    field('就寝予定', (() => { const i = el('input', { type: 'time' }); i.onchange = () => draft.bedtime = i.value; return i; })()),
-    Object.assign(el('button', { className: 'primary', textContent: '保存', disabled: !draft.food || !draft.fatigue }), {
-      onclick: () => { day.records.evening = { ...draft, done: doneItems.map(i => i.id), notDone: notDone.map(i => i.id), at: 'now', late: false }; $('dialog').close(); render(); },
-    }),
-    Object.assign(el('button', { className: 'quiet', textContent: '閉じる' }), { onclick: () => $('dialog').close() }),
-  );
-  rerender();
-  return box;
-}
+  var day = JSON.parse(document.getElementById('day-json').textContent);
+  var variant = 'A';
+  var planState = 'plan';
+  var focusIndex = null;
+  var sheet = null; // 'evening' | 'decisions' | null。下部のボタンで開く差し込みの面
+  var checked = {};
+  var repsDone = {};
 
-function decisionsDialog() {
-  const box = el('div', { className: 'panel' },
-    el('h2', { textContent: '決めること' }),
-    WEEK_STUB.decisions.map(d => el('div', {},
-      el('p', { textContent: d.question }),
-      el('p', { className: 'note', textContent: '〔区分〕 〔品目〕 〔数量〕 … リストの全文がここに出る' }),
-      el('div', { className: 'chips' },
-        Object.assign(el('button', { type: 'button', textContent: '同意' }), { onclick: () => { d.state = '同意'; $('dialog').close(); render(); } }),
-        Object.assign(el('button', { type: 'button', textContent: '変更を求める' }), { onclick: () => { d.state = '変更要求'; $('dialog').close(); render(); } })),
-    )),
-    Object.assign(el('button', { className: 'quiet', textContent: '閉じる' }), { onclick: () => $('dialog').close() }),
-  );
-  return box;
-}
-
-function openDialog(content) { const d = $('dialog'); d.replaceChildren(content); d.showModal(); }
-
-function header() {
-  $('date-label').textContent = `${day.date}（曜）`;
-  const g = $('gate');
-  const r = gate(day.records.morning);
-  g.className = 'badge' + (r.state === '通過' ? ' pass' : r.state === '縮小' ? ' reduce' : '');
-  g.textContent = `ゲート: ${r.state}`;
-}
-
-function gateNote() {
-  const r = gate(day.records.morning);
-  if (r.state === '縮小') return el('p', { className: 'panel', style: 'color:var(--warn)', textContent: '今日は縮小計画になります。コーチが組み直し中。届くと指示が入れ替わります。' });
-  if (r.state === '通過' && r.hr !== '帯が未記入のため未判定') return null;
-  if (r.state === '通過') return el('p', { className: 'note', textContent: '安静時心拍は通常帯が未記入のため未判定。体調だけで通過。' });
-  return null;
-}
-
-function renderA() {
-  const next = nextIndex();
-  const now = nowMinutes();
-  return [
-    !day.records.morning && morningPanel(),
-    gateNote(),
-    el('ul', { className: 'items' }, day.plan.items.map((item, i) => {
-      const t = toMinutes(item.time);
-      const cls = 'item' + (i === next ? ' next' : t !== null && t < now ? ' past' : '');
-      return el('li', { className: cls },
-        el('span', { className: 'time', textContent: item.time || '終日' }),
-        itemBody(item, true),
-        checkbox(item));
-    })),
-    el('a', { className: 'consult', href: '#', textContent: 'この日について相談する' }),
-  ];
-}
-
-function renderB() {
-  if (focusIndex === null) focusIndex = nextIndex();
-  const item = day.plan.items[focusIndex];
-  const now = nowMinutes();
-  const t = toMinutes(item.time);
-  const ago = t === null ? '' : t >= now ? `あと ${Math.floor((t - now) / 60)} 時間 ${(t - now) % 60} 分` : `${Math.floor((now - t) / 60)} 時間 ${(now - t) % 60} 分 前`;
-  const card = el('div', { className: 'panel focus' },
-    el('div', { className: 'big-time', textContent: item.time || '終日' }),
-    el('div', { className: 'big-kind', textContent: item.kind }),
-    item.kind === '食事' && el('div', { className: 'big-text' }, `${item.text} ${item.amount}`, item.fromStock && el('span', { className: 'stock', textContent: '在庫' })),
-    item.kind === '水分' && el('div', { className: 'big-text', textContent: item.amount }),
-    item.kind === '練習' && setsTable(item, true),
-    el('div', { className: 'ago', textContent: ago }),
-    !['起床', '就寝'].includes(item.kind) && el('label', { style: 'display:block;margin-top:12px' }, checkbox(item), ' 済み'),
-    el('div', { className: 'nav' },
-      Object.assign(el('button', { textContent: '前へ', disabled: focusIndex === 0 }), { onclick: () => { focusIndex--; render(); } }),
-      Object.assign(el('button', { textContent: '次へ', disabled: focusIndex === day.plan.items.length - 1 }), { onclick: () => { focusIndex++; render(); } })),
-    el('div', { className: 'dots' }, day.plan.items.map((it, i) => {
-      const tt = toMinutes(it.time);
-      return el('span', { className: i === focusIndex ? 'cur' : checked.has(it.id) ? 'done' : tt !== null && tt < now ? 'past' : '' });
-    })),
-  );
-  return [!day.records.morning && morningPanel(), gateNote(), card, el('a', { className: 'consult', href: '#', textContent: 'この日について相談する' })];
-}
-
-function renderNone() {
-  return el('div', { className: 'empty' },
-    el('p', { textContent: '今日の指示が届いていません。' }),
-    el('p', { className: 'note', textContent: '理由: 〔理由〕' }),
-    el('button', { className: 'primary', textContent: '今すぐ組む' }));
-}
-
-function renderDock() {
-  const pending = WEEK_STUB.decisions.filter(d => d.state === '未決').length;
-  const evening = day.records.evening;
-  const b1 = el('button', { className: evening ? 'done' : '', textContent: evening ? '夕の記録 済み' : `夕の記録を入れる ▸${checked.size ? `（済み ${checked.size}）` : ''}` });
-  b1.onclick = () => openDialog(eveningDialog());
-  const b2 = el('button', { className: pending ? '' : 'done', textContent: pending ? `決めること ${pending} 件 ▸` : '決めること なし' });
-  b2.onclick = () => openDialog(decisionsDialog());
-  $('dock').firstElementChild.replaceChildren(b1, b2);
-}
-
-function render() {
-  header();
-  const main = $('main');
-  main.replaceChildren(...[planState === 'none' ? renderNone() : variant === 'A' ? renderA() : renderB()].flat().filter(Boolean));
-  renderDock();
-}
-
-$('switcher').addEventListener('click', (e) => {
-  const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.variant) { variant = b.dataset.variant; focusIndex = null; }
-  if (b.dataset.state) planState = b.dataset.state;
-  for (const x of $('switcher').querySelectorAll('button')) {
-    if (x.dataset.variant) x.setAttribute('aria-pressed', x.dataset.variant === variant);
-    if (x.dataset.state) x.setAttribute('aria-pressed', x.dataset.state === planState);
+  function $(id) { return document.getElementById(id); }
+  function el(tag, props) {
+    var n = document.createElement(tag);
+    if (props) for (var k in props) { if (k === 'style') n.style.cssText = props[k]; else n[k] = props[k]; }
+    for (var i = 2; i < arguments.length; i++) append(n, arguments[i]);
+    return n;
   }
+  function append(n, c) {
+    if (c === null || c === undefined || c === false) return;
+    if (Array.isArray(c)) { c.forEach(function (x) { append(n, x); }); return; }
+    n.append(c);
+  }
+  function nowMinutes() { var p = $('clock').value.split(':'); return Number(p[0]) * 60 + Number(p[1]); }
+  function toMinutes(t) { if (!t) return null; var p = t.split(':'); return Number(p[0]) * 60 + Number(p[1]); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function dateLabel(iso) {
+    var d = new Date(iso + 'T00:00:00');
+    var w = ['日', '月', '火', '水', '木', '金', '土'][d.getDay()];
+    return (d.getMonth() + 1) + '/' + d.getDate() + '（' + w + '）';
+  }
+
+  // docs/DOMAIN.md 5.4。通常帯が無いので心拍は未判定とし、症状の方向だけで判定する。
+  function gate(morning) {
+    if (!morning) return { state: '未判定', hr: '未判定' };
+    return { state: morning.condition === '問題なし' ? '通過' : '縮小', hr: '帯が未記入のため未判定' };
+  }
+
+  function nextIndex() {
+    var now = nowMinutes(), last = 0;
+    for (var i = 0; i < day.plan.items.length; i++) {
+      var t = toMinutes(day.plan.items[i].time);
+      if (t === null) continue;
+      if (t >= now) return i;
+      last = i;
+    }
+    return last;
+  }
+
+  function chips(options, current, onPick) {
+    return el('div', { className: 'chips' }, options.map(function (o) {
+      var b = el('button', { type: 'button', textContent: o });
+      b.setAttribute('aria-pressed', o === current);
+      b.onclick = function () { onPick(o); };
+      return b;
+    }));
+  }
+  function field(label, control) { return el('div', { className: 'field' }, el('label', { textContent: label }), control); }
+  function numInput(placeholder, on) { var i = el('input', { type: 'number', inputMode: 'decimal', placeholder: placeholder }); i.onchange = function () { on(i.value === '' ? null : Number(i.value)); }; return i; }
+  function textInput(placeholder, on) { var i = el('input', { type: 'text', placeholder: placeholder }); i.onchange = function () { on(i.value); }; return i; }
+
+  function setsTable(item, editable) {
+    return el('table', { className: 'sets' }, item.sets.map(function (s, k) {
+      var key = item.id + ':' + k;
+      var weight = s.unmeasured ? '未測定' : s.weightKg + ' kg';
+      var scheme = s.unmeasured ? '最初のセットで測定' : s.sets + ' × ' + s.reps;
+      var reps = null;
+      if (editable && !s.unmeasured) {
+        var inputs = [];
+        for (var j = 0; j < s.sets; j++) (function (j) {
+          var inp = el('input', { type: 'number', inputMode: 'numeric', placeholder: String(s.reps), value: (repsDone[key] && repsDone[key][j]) || '' });
+          inp.setAttribute('aria-label', (j + 1) + ' セット目の回数');
+          inp.onchange = function () { repsDone[key] = repsDone[key] || []; repsDone[key][j] = inp.value; };
+          inputs.push(inp);
+        })(j);
+        reps = el('div', { className: 'reps' }, inputs);
+      }
+      return el('tr', {},
+        el('td', {}, el('div', { textContent: s.exercise }), el('div', { className: 'note', textContent: '休息: ' + s.rest })),
+        el('td', { className: 'num' }, el('div', { textContent: scheme }), el('div', { textContent: weight }), reps));
+    }));
+  }
+
+  function itemBody(item, editable) {
+    var kind = el('span', { className: 'kind', textContent: item.kind });
+    if (item.kind === '食事') return el('div', {}, kind, item.text, item.fromStock && el('span', { className: 'stock', textContent: '在庫' }), el('span', { className: 'amount', textContent: item.amount }));
+    if (item.kind === '水分') return el('div', {}, kind, el('span', { className: 'amount', textContent: item.amount }));
+    if (item.kind === '練習') return el('div', {}, kind, setsTable(item, editable));
+    return kind;
+  }
+
+  function checkbox(item) {
+    if (item.kind === '起床' || item.kind === '就寝') return el('span');
+    var c = el('input', { type: 'checkbox', checked: !!checked[item.id] });
+    c.setAttribute('aria-label', '済み');
+    c.onchange = function () { if (c.checked) checked[item.id] = true; else delete checked[item.id]; renderDock(); };
+    return c;
+  }
+
+  // 朝の記録。4 項目だけ。入れた瞬間に保存され、コーチの返事を待たない。
+  function morningPanel() {
+    var draft = { sleepHours: null, weightKg: null, restingHr: null, condition: null, conditionNote: '', confirmedTraining: null };
+    var panel = el('div', { className: 'panel' });
+    function rerender() {
+      var save = el('button', { className: 'primary', textContent: '保存', disabled: !draft.condition || !draft.confirmedTraining });
+      save.onclick = function () { draft.at = 'now'; draft.late = false; day.records.morning = draft; render(); };
+      panel.replaceChildren();
+      append(panel, [
+        el('h2', { textContent: '朝の記録を入れる' }),
+        field('睡眠（時間）', numInput('例 7', function (v) { draft.sleepHours = v; })),
+        field('起床後排尿後の体重（kg）', numInput('', function (v) { draft.weightKg = v; })),
+        field('起床直後の安静時心拍（任意）', numInput('', function (v) { draft.restingHr = v; })),
+        field('体調', chips(CONDITIONS, draft.condition, function (o) { draft.condition = o; rerender(); })),
+        draft.condition && draft.condition !== '問題なし' && field('どこに、何が', textInput('例 右膝に違和感', function (v) { draft.conditionNote = v; })),
+        field('当日の練習', chips(TRAININGS, draft.confirmedTraining, function (o) { draft.confirmedTraining = o; rerender(); })),
+        save,
+        el('p', { className: 'note', textContent: '入れた瞬間に保存されます。コーチの返事を待ちません。' })
+      ]);
+    }
+    rerender();
+    return panel;
+  }
+
+  // 夕の記録。練習と食事は済み印から埋まっている。
+  function eveningPanel() {
+    var draft = { food: null, foodNote: '', fatigue: null, bedtime: '', note: '' };
+    var items = day.plan.items;
+    var doneItems = items.filter(function (it) { return checked[it.id]; });
+    var notDone = items.filter(function (it) { return !checked[it.id] && ['起床', '就寝', '水分'].indexOf(it.kind) < 0; });
+    var label = function (i) { return i.kind + (i.time ? '（' + i.time + '）' : ''); };
+    var box = el('div', { className: 'panel' });
+    function rerender() {
+      var save = el('button', { className: 'primary', textContent: '保存', disabled: !draft.food || !draft.fatigue });
+      save.onclick = function () {
+        day.records.evening = { at: 'now', late: false, done: doneItems.map(function (i) { return i.id; }), notDone: notDone.map(function (i) { return i.id; }), food: draft.food, foodNote: draft.foodNote, fatigue: draft.fatigue, bedtime: draft.bedtime, note: draft.note };
+        sheet = null; render();
+      };
+      var close = el('button', { className: 'quiet', textContent: '閉じる' });
+      close.onclick = function () { sheet = null; render(); };
+      var bed = el('input', { type: 'time' }); bed.onchange = function () { draft.bedtime = bed.value; };
+      box.replaceChildren();
+      append(box, [
+        el('h2', { textContent: '夕の記録を入れる' }),
+        el('p', { className: 'note', textContent: '済み: ' + (doneItems.length ? doneItems.map(label).join('、') : 'なし') }),
+        el('p', { className: 'note', textContent: '未実施: ' + (notDone.length ? notDone.map(label).join('、') : 'なし') }),
+        field('食事', chips(FOODS, draft.food, function (o) { draft.food = o; rerender(); })),
+        draft.food === '差分あり' && field('何が違ったか', textInput('例 昼を外食に', function (v) { draft.foodNote = v; })),
+        field('疲労', chips(FATIGUES, draft.fatigue, function (o) { draft.fatigue = o; rerender(); })),
+        field('就寝予定', bed),
+        save, close
+      ]);
+    }
+    rerender();
+    return box;
+  }
+
+  function decisionsPanel() {
+    var close = el('button', { className: 'quiet', textContent: '閉じる' });
+    close.onclick = function () { sheet = null; render(); };
+    return el('div', { className: 'panel' },
+      el('h2', { textContent: '決めること（' + WEEK.id + '）' }),
+      WEEK.decisions.map(function (d) {
+        var agree = el('button', { type: 'button', textContent: '同意' });
+        agree.onclick = function () { d.state = '同意'; WEEK.list.status = '確定'; sheet = null; render(); };
+        var change = el('button', { type: 'button', textContent: '変更を求める' });
+        change.onclick = function () { d.state = '変更要求'; sheet = null; render(); };
+        return el('div', {},
+          el('p', { textContent: d.question + '（状態: ' + WEEK.list.status + '）' }),
+          el('table', { className: 'list-table' }, WEEK.list.items.map(function (r) {
+            return el('tr', {}, el('td', { textContent: r.group }), el('td', { textContent: r.item }), el('td', { textContent: r.quantity }));
+          })),
+          d.state === '未決' ? el('div', { className: 'chips' }, agree, change) : el('p', { className: 'note', textContent: '答え: ' + d.state })
+        );
+      }),
+      close
+    );
+  }
+
+  function header() {
+    $('date-label').textContent = dateLabel(day.date);
+    var r = gate(day.records.morning), g = $('gate');
+    g.className = 'badge' + (r.state === '通過' ? ' pass' : r.state === '縮小' ? ' reduce' : '');
+    g.textContent = 'ゲート: ' + r.state;
+  }
+
+  function gateNote() {
+    var r = gate(day.records.morning);
+    if (r.state === '縮小') return el('p', { className: 'panel warn', textContent: '今日は縮小計画になります。コーチが組み直し中。届くと下の指示が入れ替わります。' });
+    if (r.state === '通過') return el('p', { className: 'note', textContent: '安静時心拍は通常帯が未記入のため未判定。体調だけで通過。' });
+    return null;
+  }
+
+  function consultLink() { return el('a', { className: 'consult', href: '#', textContent: 'この日について相談する' }); }
+
+  function renderA() {
+    var next = nextIndex(), now = nowMinutes();
+    return [
+      !day.records.morning && morningPanel(),
+      gateNote(),
+      el('ul', { className: 'items' }, day.plan.items.map(function (item, i) {
+        var t = toMinutes(item.time);
+        var cls = 'item' + (i === next ? ' next' : t !== null && t < now ? ' past' : '');
+        return el('li', { className: cls }, el('span', { className: 'time', textContent: item.time || '終日' }), itemBody(item, true), checkbox(item));
+      })),
+      consultLink()
+    ];
+  }
+
+  function renderB() {
+    if (focusIndex === null) focusIndex = nextIndex();
+    var item = day.plan.items[focusIndex], now = nowMinutes(), t = toMinutes(item.time);
+    var ago = t === null ? '' : t >= now ? 'あと ' + Math.floor((t - now) / 60) + ' 時間 ' + pad((t - now) % 60) + ' 分' : Math.floor((now - t) / 60) + ' 時間 ' + pad((now - t) % 60) + ' 分 前';
+    var prev = el('button', { textContent: '前へ', disabled: focusIndex === 0 }); prev.onclick = function () { focusIndex--; render(); };
+    var nxt = el('button', { textContent: '次へ', disabled: focusIndex === day.plan.items.length - 1 }); nxt.onclick = function () { focusIndex++; render(); };
+    var card = el('div', { className: 'panel focus' },
+      el('div', { className: 'big-time', textContent: item.time || '終日' }),
+      el('div', { className: 'big-kind', textContent: item.kind }),
+      item.kind === '食事' && el('div', { className: 'big-text' }, item.text, item.fromStock && el('span', { className: 'stock', textContent: '在庫' })),
+      (item.kind === '食事' || item.kind === '水分') && el('div', { className: 'big-amount', textContent: item.amount }),
+      item.kind === '練習' && setsTable(item, true),
+      el('div', { className: 'ago', textContent: ago }),
+      ['起床', '就寝'].indexOf(item.kind) < 0 && el('label', { style: 'display:block;margin-top:12px' }, checkbox(item), ' 済み'),
+      el('div', { className: 'nav' }, prev, nxt),
+      el('div', { className: 'dots' }, day.plan.items.map(function (it, i) {
+        var tt = toMinutes(it.time);
+        return el('span', { className: i === focusIndex ? 'cur' : checked[it.id] ? 'done' : tt !== null && tt < now ? 'past' : '' });
+      }))
+    );
+    return [!day.records.morning && morningPanel(), gateNote(), card, consultLink()];
+  }
+
+  function renderNone() {
+    return el('div', { className: 'empty' },
+      el('p', { textContent: '今日の指示が届いていません。' }),
+      el('p', { className: 'note', textContent: '理由: 予定の時刻にコーチの作業が失敗した（接続の失敗）' }),
+      el('button', { className: 'primary', textContent: '今すぐ組む' }));
+  }
+
+  function renderDock() {
+    var pending = WEEK.decisions.filter(function (d) { return d.state === '未決'; }).length;
+    var n = Object.keys(checked).length;
+    var b1 = el('button', { className: day.records.evening ? 'done' : '', textContent: day.records.evening ? '夕の記録 済み' : '夕の記録を入れる' + (n ? '（済み ' + n + '）' : '') });
+    b1.onclick = function () { sheet = sheet === 'evening' ? null : 'evening'; render(); };
+    var b2 = el('button', { className: pending ? '' : 'done', textContent: pending ? '決めること ' + pending + ' 件' : '決めること なし' });
+    b2.onclick = function () { sheet = sheet === 'decisions' ? null : 'decisions'; render(); };
+    $('dock').replaceChildren(b1, b2);
+  }
+
+  function render() {
+    try {
+      header();
+      var body = planState === 'none' ? [renderNone()] : variant === 'A' ? renderA() : renderB();
+      if (sheet === 'evening') body.unshift(eveningPanel());
+      if (sheet === 'decisions') body.unshift(decisionsPanel());
+      var main = $('main');
+      main.replaceChildren();
+      append(main, body);
+      renderDock();
+    } catch (e) {
+      $('main').replaceChildren(el('pre', { className: 'panel error', textContent: '描画に失敗しました。\n' + (e && e.stack || e) }));
+    }
+  }
+
+  $('switcher').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.variant) { variant = b.dataset.variant; focusIndex = null; }
+    if (b.dataset.state) planState = b.dataset.state;
+    var all = $('switcher').querySelectorAll('button');
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].dataset.variant) all[i].setAttribute('aria-pressed', all[i].dataset.variant === variant);
+      if (all[i].dataset.state) all[i].setAttribute('aria-pressed', all[i].dataset.state === planState);
+    }
+    render();
+  });
+  $('clock').addEventListener('change', function () { focusIndex = null; render(); });
   render();
-});
-$('clock').addEventListener('change', () => { focusIndex = null; render(); });
-render();
+})();
 </script>
 </body>
 </html>
