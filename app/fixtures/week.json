@@ -1,0 +1,34 @@
+{
+  "week": "2026-W03",
+  "menu": [
+    { "day": "月", "text": "〔品目と量〕", "provided": false },
+    { "day": "火", "text": "〔品目と量〕", "provided": false },
+    { "day": "水", "text": "", "provided": true },
+    { "day": "木", "text": "〔品目と量〕", "provided": false },
+    { "day": "金", "text": "〔品目と量〕", "provided": false },
+    { "day": "土", "text": "〔品目と量〕", "provided": false },
+    { "day": "日", "text": "〔品目と量〕", "provided": false }
+  ],
+  "list": {
+    "status": "下書き",
+    "heldOn": null,
+    "items": [
+      { "group": "主食", "item": "〔品目〕", "quantity": "〔数量〕", "bought": false },
+      { "group": "たんぱく源", "item": "〔品目〕", "quantity": "〔数量〕", "bought": false },
+      { "group": "補助食品", "item": "〔品目〕", "quantity": "〔数量〕", "bought": false },
+      { "group": "飲料", "item": "〔品目〕", "quantity": "〔数量〕", "bought": false },
+      { "group": "野菜", "item": "〔品目〕", "quantity": "〔数量〕", "bought": false }
+    ]
+  },
+  "decisions": [
+    { "id": "list", "question": "この調達リストでよいか", "state": "未決", "answer": "", "answeredAt": null },
+    {
+      "id": "proposal-1",
+      "question": "〔提案〕を採用するか",
+      "detail": { "effect": "〔期待効果〕", "evidence": "〔証拠の強さ〕", "costRisk": "〔コストとリスク〕", "metric": "〔判定指標と期間〕" },
+      "state": "未決",
+      "answer": "",
+      "answeredAt": null
+    }
+  ]
+}

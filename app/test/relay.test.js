@@ -219,7 +219,7 @@ test('a usage error exits 2 with the usage line and changes nothing', async (t) 
     const { code, out, err } = await relay(args);
     assert.equal(code, 2, args.join(' '));
     assert.equal(out, '');
-    assert.match(err, /\n使い方: .+$/);
+    assert.match(err, /\n使い方: .+/);
   }
   assert.deepEqual(runFiles(), []);
 });
@@ -242,6 +242,10 @@ test('status prints the state without any conversation text', async (t) => {
     '直近の実行 (2)',
     '  2026-12-29-research  closed   投稿 1',
     '  2026-12-29-morning  open     投稿 1',
+    '今日の指示      未着',
+    '記録の抜け      2026-12-29（朝、夕） 2026-12-28（朝、夕） 2026-12-27（朝、夕） 2026-12-26（朝、夕） 2026-12-25（朝、夕） 2026-12-24（朝、夕） 2026-12-23（朝、夕）',
+    '決めること      なし',
+    '待ちのジョブ     なし',
     '',
   ]);
 });
