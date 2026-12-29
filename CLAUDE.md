@@ -19,6 +19,11 @@ MMA トレーナーの判断を支援するスキル群（26 本）を Claude Co
 - 運用層が読み書きする選手の状態は `coaching/` 配下。雛形は `coaching/README.md`。
 - このリポジトリは public。選手個人のデータ（体重、疾患、服薬、戦績の経緯、氏名、予定）は `profile.md` と `coaching/` にだけ置き、どちらも `.gitignore` で除外する。スキル本文には項目の種類だけを書き、値を書かない。
 
+## アプリ（選手が使う画面）
+- 運用層を選手が日々使う形にしたのが `app/`（Node、Claude Agent SDK）。設計は `docs/APP.md`。エージェントが朝夕と週次に会話を起こし、選手が返す。
+- アプリが実行時に書く状態は `coaching/app/` に置く。`app/fixtures/` と `app/src/` の既定値に選手の値を書かない。
+- スキル本文はアプリから変えない。アプリはスキルの起動時刻、引数、返答の表示、返事の中継だけを持つ。
+
 ## 規約
 - スキルは `.claude/skills/<skill-name>/SKILL.md`。名前は英小文字とハイフン。
 - サブエージェントは `.claude/agents/<agent-name>.md`。使い分けは `docs/DECISIONS.md` に従う。

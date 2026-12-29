@@ -9,6 +9,21 @@ MMA トレーナー向けの判断支援スキル群を Claude Code 上で動か
 
 使い方: このリポジトリを Claude Code で開くと `.claude/skills/` 配下のスキルが自動で読み込まれる。`/skill-name` で明示的に呼ぶか、依頼内容に応じて Claude が自動で選ぶ。
 
+## 選手が使うアプリ（app/）
+
+運用層のスキル（`coaching-*`）を、エージェントが朝夕と週次に会話を起こし、選手がスマートフォンのブラウザで返す形にしたもの。設計と決定事項は `docs/APP.md`。動かし方は同文書の第 9 節。
+
+```sh
+cd app
+npm ci
+npm test
+npm run smoke                # 偽エンジンで朝の会話を一巡させる
+npm start -- --engine fake   # API キーなしで画面と流れを確かめる
+npm start                    # 実エンジン。claude login 済みの端末で
+```
+
+アプリが実行時に書く状態は `coaching/app/` に置かれ、commit されない。
+
 ## スキル検証
 
 `scripts/validate_skills.py` は、`.claude/skills/` 直下の各ディレクトリにある `SKILL.md` が次の 4 つの規則を満たすかを検査する。`SKILL.md` がないディレクトリも違反として報告する。

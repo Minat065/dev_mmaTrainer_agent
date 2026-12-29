@@ -1,6 +1,7 @@
 .DS_Store
 *.log
 __pycache__/
+node_modules/
 /outputs/**/*.tmp
 
 # 選手個人のデータ。雛形（profile.example.md、coaching/README.md）だけ公開する。
@@ -9,3 +10,5 @@ __pycache__/
 /coaching/*
 !/coaching/README.md
 /inputs/coaching/
+# アプリ（app/）が実行時に書く状態（会話、実行記録、予定の個人設定）も coaching/app/ に置く。
+# 根拠: docs/APP.md 第 7 節。上の /coaching/* で除外される。

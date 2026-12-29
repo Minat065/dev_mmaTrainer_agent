@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <title>コーチング</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <h1 id="today-label">今日</h1>
+      <p id="activity" class="activity" role="status"></p>
+    </header>
+
+    <main id="scroll">
+      <section id="tab-today" class="tab">
+        <div class="actions">
+          <button type="button" data-start="morning">今すぐ朝の計画</button>
+          <button type="button" data-start="evening">夕の記録を始める</button>
+          <button type="button" data-start="strength">筋力ログを送る</button>
+        </div>
+        <div id="conversation"></div>
+      </section>
+
+      <section id="tab-week" class="tab" hidden>
+        <div class="heading">
+          <h2 id="week-label">今週</h2>
+          <span id="week-status" class="badge" hidden></span>
+        </div>
+        <div class="actions">
+          <button type="button" data-start="weekly">週次相談を始める</button>
+        </div>
+        <div id="week-file"></div>
+      </section>
+
+      <section id="tab-records" class="tab" hidden>
+        <h2>記録</h2>
+        <div id="record-list" class="choices"></div>
+        <label id="record-month-field" class="field">
+          <span>月</span>
+          <select id="record-month"></select>
+        </label>
+        <div id="record-file"></div>
+      </section>
+
+      <section id="tab-settings" class="tab" hidden>
+        <h2>予定</h2>
+        <form id="settings">
+          <div id="settings-slots"></div>
+          <label class="field stacked">
+            <span>通知先の URL（空欄なら通知しない）</span>
+            <input id="notify-url" type="url" placeholder="https://" autocomplete="off" />
+          </label>
+          <p class="note">通知で送るのは題名だけです。計画や問診の本文は送りません。</p>
+          <button type="submit" class="primary">予定を保存</button>
+        </form>
+
+        <h2>エンジン</h2>
+        <p id="engine"></p>
+
+        <h2>最近の実行</h2>
+        <ul id="history" class="history"></ul>
+      </section>
+    </main>
+
+    <footer class="dock">
+      <p id="notice" class="notice" role="alert" hidden></p>
+      <form id="reply" class="reply" hidden>
+        <label for="reply-text" id="reply-label">返事</label>
+        <div class="reply-row">
+          <textarea id="reply-text" rows="2"></textarea>
+          <button type="submit" class="primary">送信</button>
+        </div>
+      </form>
+      <nav class="tabs" aria-label="画面">
+        <a href="#today">今日</a>
+        <a href="#week">今週</a>
+        <a href="#records">記録</a>
+        <a href="#settings">設定</a>
+      </nav>
+    </footer>
+  </body>
+</html>
