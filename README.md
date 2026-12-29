@@ -8,3 +8,21 @@ MMA トレーナー向けの判断支援スキル群を Claude Code 上で動か
 - 実装済みスキル: `.claude/skills/`（`_template` 以外）
 
 使い方: このリポジトリを Claude Code で開くと `.claude/skills/` 配下のスキルが自動で読み込まれる。`/skill-name` で明示的に呼ぶか、依頼内容に応じて Claude が自動で選ぶ。
+
+## スキル検証
+
+`scripts/validate_skills.py` は、`.claude/skills/` 直下の各ディレクトリにある `SKILL.md` が次の 4 つの規則を満たすかを検査する。`SKILL.md` がないディレクトリも違反として報告する。
+
+- frontmatter の `name` がディレクトリ名と一致する。`_template` だけは例外で、`name` が `skill-name` であることを検査する。
+- `name` に使う文字が英小文字、数字、ハイフンだけである。
+- frontmatter の `description` が空でない。
+- `SKILL.md` が 500 行以内である。
+
+手元で検査とテストを実行するには、リポジトリのルートで次のコマンドを使う。
+
+```sh
+python3 scripts/validate_skills.py
+python3 -m unittest discover -s scripts -p 'test_*.py'
+```
+
+違反があると、検査は `<パス>: <理由>` を標準エラーに出力し、終了コード 1 で終わる。CI（`.github/workflows/validate.yml`）は push と pull_request のたびに同じ 2 つのコマンドを実行する。
