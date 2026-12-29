@@ -24,11 +24,17 @@ MUST_BE_IGNORED = (
     "coaching/research/log.md",
     "coaching/research/queue.md",
     "inputs/coaching/heart-rate-note.md",
+    # The app (docs/APP.md section 7) writes its runtime state here.
+    "coaching/app/schedule.json",
+    "coaching/app/runs/2026-01-01-morning.json",
+    "app/node_modules/marked/package.json",
 )
 
 MUST_BE_PUBLIC = (
     "profile.example.md",
     "coaching/README.md",
+    "app/package.json",
+    "app/fixtures/coaching-daily-plan.md",
 )
 
 

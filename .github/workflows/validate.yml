@@ -12,3 +12,17 @@ jobs:
           python-version: "3.12"
       - run: python3 scripts/validate_skills.py
       - run: python3 -m unittest discover -s scripts -p 'test_*.py'
+  app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm test
