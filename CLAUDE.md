@@ -23,6 +23,7 @@ MMA トレーナーの判断を支援するスキル群（26 本）を Claude Co
 - 運用層を選手が日々使う形にしたのが `app/`（Node、Claude Agent SDK）。設計は `docs/APP.md`。エージェントが朝夕と週次に会話を起こし、選手が返す。
 - アプリが実行時に書く状態は `coaching/app/` に置く。`app/fixtures/` と `app/src/` の既定値に選手の値を書かない。
 - スキル本文はアプリから変えない。アプリはスキルの起動時刻、引数、返答の表示、返事の中継だけを持つ。
+- 常時稼働の端末が無い間は、呼び出し側エージェントの VM で中継モード（`npm run relay`）で動かす。設計は `docs/APP.md` 第 12 節、中継エージェントの手順は `docs/RELAY.md`。
 
 ## 規約
 - スキルは `.claude/skills/<skill-name>/SKILL.md`。名前は英小文字とハイフン。

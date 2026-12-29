@@ -2,10 +2,9 @@ import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import { text as readBody } from 'node:stream/consumers';
 import { ConflictError } from './runs.js';
-import { addDays, DEFAULT_SCHEDULE, isoWeekId, localDate } from './schedule.js';
+import { DEFAULT_SCHEDULE } from './schedule.js';
+import { buildState } from './state.js';
 import { PathNotAllowedError } from './workspace.js';
-
-const HISTORY_DAYS = 7;
 
 const STATIC_FILES = {
   '/': { url: new URL('../public/index.html', import.meta.url), type: 'text/html' },
@@ -69,22 +68,7 @@ export function createServer({ store, engine, scheduler, workspace, schedule }) 
   /** @type {Set<http.ServerResponse>} */
   const subscribers = new Set();
 
-  function state() {
-    const now = new Date();
-    const currentSchedule = schedule.get();
-    const today = localDate(now, currentSchedule.timezone);
-    const weekId = isoWeekId(today);
-    return {
-      now: now.toISOString(),
-      today,
-      engine: { kind: engine.kind, busy: store.running() !== undefined },
-      schedule: currentSchedule,
-      open: store.open() ?? null,
-      runs: store.list().filter((run) => run.date >= addDays(today, -HISTORY_DAYS)),
-      week: { id: weekId, status: workspace.weekStatus(weekId), exists: workspace.readWeek(weekId) !== null },
-    };
-  }
-
+  const state = () => buildState({ store, engine, schedule, workspace });
   const stateEvent = () => `event: state\ndata: ${JSON.stringify(state())}\n\n`;
 
   function broadcast() {

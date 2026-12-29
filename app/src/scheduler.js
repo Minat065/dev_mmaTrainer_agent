@@ -13,6 +13,9 @@ const FIRST_POST_TITLES = {
 };
 const LATER_POST_TITLE = '返答が届きました';
 
+/** @param {number} index the post's position in `run.messages` */
+export const postTitle = (run, index) => (index === 0 ? FIRST_POST_TITLES[run.slot] : LATER_POST_TITLE);
+
 /** The title leaves the machine. The post itself does not (docs/APP.md section 7). */
 async function sendNotification(url, title) {
   try {
@@ -32,6 +35,8 @@ async function sendNotification(url, title) {
  * The store enforces that, so its `running` run is the only lock.
  */
 export function createScheduler({ store, engine, schedule, now = () => new Date() }) {
+  let manualTurn = Promise.resolve();
+
   /** @param {import('./engine.js').EngineInput} input */
   async function finishTurn(id, input) {
     const { sessionId, text, isError, error } = await engine.run(input);
@@ -42,8 +47,7 @@ export function createScheduler({ store, engine, schedule, now = () => new Date(
     const run = store.transition(id, 'respond', { sessionId, message: { from: 'agent', text } });
     const { notify } = schedule.get();
     if (run.status === 'open' && notify) {
-      const title = run.messages.length === 1 ? FIRST_POST_TITLES[run.slot] : LATER_POST_TITLE;
-      void sendNotification(notify.url, title);
+      void sendNotification(notify.url, postTitle(run, run.messages.length - 1));
     }
   }
 
@@ -81,14 +85,17 @@ export function createScheduler({ store, engine, schedule, now = () => new Date(
     startManual(slot) {
       if (store.running()) throw new ConflictError('エージェントが作業中です');
       const { id } = enqueue(localDate(now(), schedule.get().timezone), slot);
-      void drainQueue();
+      manualTurn = drainQueue();
       return store.get(id);
     },
 
     reply(id, text) {
       const run = store.transition(id, 'reply', { message: { from: 'athlete', text } });
-      void finishTurn(id, { prompt: text, resume: run.sessionId }).then(drainQueue);
+      manualTurn = finishTurn(id, { prompt: text, resume: run.sessionId }).then(drainQueue);
       return run;
     },
+
+    /** Resolves when the turn that `startManual` or `reply` began, and the queue after it, are done. */
+    settled: () => manualTurn,
   };
 }

@@ -27,6 +27,8 @@ MUST_BE_IGNORED = (
     # The app (docs/APP.md section 7) writes its runtime state here.
     "coaching/app/schedule.json",
     "coaching/app/runs/2026-01-01-morning.json",
+    "coaching/app/relay.json",
+    "coaching/app/relay.lock",
     "app/node_modules/marked/package.json",
 )
 
