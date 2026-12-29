@@ -1,3 +1,11 @@
 .DS_Store
 *.log
+__pycache__/
 /outputs/**/*.tmp
+
+# 選手個人のデータ。雛形（profile.example.md、coaching/README.md）だけ公開する。
+# 根拠: docs/COACHING_LAYER.md 第 4 節。除外が効いていることは scripts/test_gitignore.py が検査する。
+/profile.md
+/coaching/*
+!/coaching/README.md
+/inputs/coaching/
