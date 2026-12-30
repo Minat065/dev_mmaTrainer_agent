@@ -9,14 +9,16 @@
 
 | ファイル | 役割 | 書くスキル | 読むスキル |
 |---|---|---|---|
+| `days/YYYY-MM-DD.json` | 日。`plan`（今日の指示）と `records`（選手の朝夕の記録、筋力ログ、逸脱）。形は `docs/DOMAIN.md` 5.1 | `plan` は daily-plan の返答からアプリが書く。`records` はアプリ（選手の入力） | daily-plan, strength-prescription, weekly-consultation, measurement-return, research-loop |
+| `weeks/YYYY-Www.json` | 週の、選手が行動する部分。献立、調達リスト（状態、購入済み印）、決めること。形は `docs/DOMAIN.md` 5.2 | weekly-consultation の返答からアプリが書く。状態の「確定」、決定の答え、購入済み印はアプリ | daily-plan, weekly-consultation |
 | `goal.md` | 目標階層、減量速度の帯、期日、時系列 | 導入時に運用者。期日の更新は weekly-consultation | 全運用スキル |
 | `strategy.md` | 前提レジスタ | research-loop（週次統合）、period-design | research-loop, weekly-consultation, period-design |
 | `program.md` | 合意済みの期構成と、現在の期の週の形 | period-design、measurement-return（ベースライン反映） | 全運用スキル |
 | `corrections.md` | 選手または運用者の明示的な訂正。日付付き。新しい訂正が古い文書に優先する | 訂正を受けたスキル | 全運用スキル |
 | `knowledge-base.md` | 領域ごとの採用ポジション | research-loop | research-loop, period-design, conditioning-design, measurement-return |
 | `baselines.md` | 測定条件付きのベースライン値と未測定項目 | measurement-return, strength-prescription | daily-plan, strength-prescription, conditioning-design |
-| `weeks/YYYY-Www.md` | 週の予定、議題、献立、調達リスト、負荷調整 | weekly-consultation。議題と負荷調整の追加は conditioning-design、daily-plan、period-design、measurement-return | daily-plan, weekly-consultation |
-| `logs/checkin/YYYY-MM.md` | 朝夕の問診記録と、週次相談の結果 | daily-plan、weekly-consultation（相談結果） | weekly-consultation, measurement-return, research-loop |
+| `weeks/YYYY-Www.md` | 週のコーチの作業メモ。予定、議題、献立と調達リストの根拠、負荷調整、研究提案の採否、記録。調達リストの状態はここではなく `weeks/YYYY-Www.json` にある | weekly-consultation。議題と負荷調整の追加は conditioning-design、daily-plan、period-design、measurement-return | daily-plan, weekly-consultation |
+| `logs/checkin/YYYY-MM.md` | 日ごとのコーチの判断（計画の要約、種別、翌週へ送る判断）と、週次相談の結果。朝夕の生データは `days/` にあり、ここには写さない | daily-plan、weekly-consultation（相談結果） | weekly-consultation, measurement-return, research-loop |
 | `logs/training/YYYY-MM.md` | 筋力ログと次回処方 | strength-prescription | weekly-consultation, research-loop |
 | `research/rotation.md` | 知識取り込みのローテーション状態 | research-loop | research-loop |
 | `research/log.md` | 研究ログ（提案、採否、判定） | research-loop, weekly-consultation | weekly-consultation, research-loop |
@@ -24,7 +26,11 @@
 
 週番号は ISO 8601（例: `2026-W03`）。
 
+アプリ（`app/`）が実行時に書く状態は `app/` 配下に置く。`app/schedule.json`（予定の個人設定）、`app/jobs/<id>.json`（スキルの起動 1 回ごとの記録）、`app/relay.lock`。設計は `docs/DOMAIN.md` 第 5 節。
+
 ## 雛形
+
+`days/*.json` と `weeks/*.json` の雛形は `app/fixtures/plan.json` と `app/fixtures/weekly.json`（記入欄だけの見本）。アプリが契約（`app/src/contracts.js`）で形を検査する。
 
 ### goal.md
 
@@ -153,7 +159,7 @@
 - 月:
 
 ## 調達リスト
-状態: 下書き / 確定 / 修正済み / 保留（YYYY-MM-DD）
+（状態は weeks/YYYY-Www.json の list.status にある）
 | 区分（主食 / たんぱく源 / 補助食品 / 飲料 / 野菜） | 品目 | 数量 |
 |---|---|---|
 
@@ -162,6 +168,9 @@
 
 ## 研究提案の採否
 - 
+
+## 選手に決めてもらうこと
+- （weeks/YYYY-Www.json の decisions と同じ項目を番号で）
 
 ## 記録
 - 相談日: 
@@ -173,10 +182,10 @@
 ```markdown
 # 問診 YYYY-MM
 
+朝夕の生データ（睡眠、体重、心拍、体調、実施した練習、食事、疲労、就寝予定）は days/YYYY-MM-DD.json にある。ここには判断だけを書く。
+
 ## YYYY-MM-DD
-- 朝: 睡眠 / 起床後排尿後の体重 / 体調と関節の警告サイン / 当日の確定練習
-- 計画: （出した固定計画の要約）
-- 夕: 実施した練習とログ / 食事 / 疲労 / 就寝予定
+- 計画: （出した固定計画の要約。ゲートの状態）
 - 種別: 通常 / 仕事で埋まった日 / 回復日（理由）
 - 翌週へ送る判断: 
 

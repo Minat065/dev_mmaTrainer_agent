@@ -20,9 +20,11 @@ MMA トレーナーの判断を支援するスキル群（26 本）を Claude Co
 - このリポジトリは public。選手個人のデータ（体重、疾患、服薬、戦績の経緯、氏名、予定）は `profile.md` と `coaching/` にだけ置き、どちらも `.gitignore` で除外する。スキル本文には項目の種類だけを書き、値を書かない。
 
 ## アプリ（選手が使う画面）
-- 運用層を選手が日々使う形にしたのが `app/`（Node、Claude Agent SDK）。設計は `docs/APP.md`。エージェントが朝夕と週次に会話を起こし、選手が返す。
-- アプリが実行時に書く状態は `coaching/app/` に置く。`app/fixtures/` と `app/src/` の既定値に選手の値を書かない。
-- スキル本文はアプリから変えない。アプリはスキルの起動時刻、引数、返答の表示、返事の中継だけを持つ。
+- 運用層を選手が日々使う形にしたのが `app/`（Node、Claude Agent SDK）。ドメインの定義（何を中核とし、画面と運用にどう落とすか）は `docs/DOMAIN.md`。環境と基盤の決定（エンジン、状態の置き場所、VM での中継モード）は `docs/APP.md`。`docs/DOMAIN.md` が `docs/APP.md` を覆す箇所は `docs/DOMAIN.md` 第 9 節の表に従う。
+- 中核は会話ではなく「今日の指示と選手の記録」（`docs/DOMAIN.md` DM-1、DM-2）。選手の入力は構造化された記録と決定で、アプリが即時に保存する。チャットは例外経路。
+- アプリが実行時に書く状態は `coaching/` 配下（`coaching/days/`、`coaching/weeks/*.json`、`coaching/app/`）に置く。`app/fixtures/` と `app/src/` の既定値に選手の値を書かない。
+- スキルの手順と禁止事項はアプリから変えない。スキルの入出力の契約（記録の読み元、計画の書き先、週の構造部分）は `docs/DOMAIN.md` 第 5 節と第 8 節に従う。
+- 常時稼働の端末が無い間は、呼び出し側エージェントの VM で中継モード（`npm run relay`）で動かす。設計は `docs/APP.md` 第 12 節と `docs/DOMAIN.md` 7.1、中継エージェントの手順は `docs/RELAY.md`。
 
 ## 規約
 - スキルは `.claude/skills/<skill-name>/SKILL.md`。名前は英小文字とハイフン。

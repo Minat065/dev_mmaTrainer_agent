@@ -24,17 +24,22 @@ MUST_BE_IGNORED = (
     "coaching/research/log.md",
     "coaching/research/queue.md",
     "inputs/coaching/heart-rate-note.md",
-    # The app (docs/APP.md section 7) writes its runtime state here.
+    # The app (docs/DOMAIN.md section 5) writes its runtime state here.
     "coaching/app/schedule.json",
-    "coaching/app/runs/2026-01-01-morning.json",
-    "app/node_modules/marked/package.json",
+    "coaching/app/jobs/2026-01-01-plan.json",
+    "coaching/app/relay.lock",
+    "coaching/days/2026-01-01.json",
+    "coaching/weeks/2026-W01.json",
+    "coaching/app/threads/2026-01-01-day.json",
+    "app/node_modules/@anthropic-ai/claude-agent-sdk/package.json",
 )
 
 MUST_BE_PUBLIC = (
     "profile.example.md",
     "coaching/README.md",
     "app/package.json",
-    "app/fixtures/coaching-daily-plan.md",
+    "app/fixtures/plan.json",
+    "app/fixtures/weekly.json",
 )
 
 

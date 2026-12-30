@@ -1,0 +1,22 @@
+{
+  "producedAt": "2026-01-15T07:05:00+09:00",
+  "basis": { "week": "2026-W03", "fromLastConfirmed": false },
+  "gate": { "state": "縮小", "reason": "〔ゲートの理由〕" },
+  "reduction": { "cost": "〔コスト〕", "alternative": "〔代替案〕", "returnCriteria": "〔復帰基準と期限〕" },
+  "items": [
+    { "id": "wake", "time": "06:00", "kind": "起床" },
+    { "id": "meal-1", "time": "06:30", "kind": "食事", "text": "〔品目〕", "amount": "〔量〕", "fromStock": false },
+    { "id": "meal-2", "time": "12:30", "kind": "食事", "text": "〔品目〕", "amount": "〔量〕", "fromStock": true },
+    {
+      "id": "training-1",
+      "time": "18:30",
+      "kind": "練習",
+      "sets": [
+        { "exercise": "〔軽い動き〕", "weightKg": 0, "sets": 1, "reps": 10, "rest": "呼吸が戻るまで", "unmeasured": false }
+      ]
+    },
+    { "id": "meal-3", "time": "20:30", "kind": "食事", "text": "〔品目〕", "amount": "〔量〕", "fromStock": false },
+    { "id": "water", "time": "", "kind": "水分", "amount": "〔量〕" },
+    { "id": "sleep", "time": "22:30", "kind": "就寝" }
+  ]
+}

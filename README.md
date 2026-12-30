@@ -11,18 +11,18 @@ MMA トレーナー向けの判断支援スキル群を Claude Code 上で動か
 
 ## 選手が使うアプリ（app/）
 
-運用層のスキル（`coaching-*`）を、エージェントが朝夕と週次に会話を起こし、選手がスマートフォンのブラウザで返す形にしたもの。設計と決定事項は `docs/APP.md`。動かし方は同文書の第 9 節。
+運用層のスキル（`coaching-*`）を選手が日々使う形にしたもの。ドメインの定義（今日の指示と記録を中核にし、会話を例外経路にする）は `docs/DOMAIN.md`。環境と基盤の決定は `docs/APP.md`。現状は画面を持たず、中継モード（短命のコマンドを cron で動かし、出力を運用者のチャットに中継する）で動く。中継者の手順は `docs/RELAY.md`。
 
 ```sh
 cd app
 npm ci
 npm test
-npm run smoke                # 偽エンジンで朝の会話を一巡させる
-npm start -- --engine fake   # API キーなしで画面と流れを確かめる
-npm start                    # 実エンジン。claude login 済みの端末で
+npm run smoke                                   # 偽エンジンで、計画、記録、縮小、週の下書き、決定を一巡させる
+npm run relay -- tick --engine fake --workspace /tmp/relay-trial   # 偽エンジンで中継コマンドを試す
+npm run relay -- tick                           # 実エンジン。claude login 済みの端末で。リポジトリの coaching/ を読み書きする
 ```
 
-アプリが実行時に書く状態は `coaching/app/` に置かれ、commit されない。
+アプリが実行時に書く状態は `coaching/days/`、`coaching/weeks/*.json`、`coaching/app/` に置かれ、commit されない。
 
 ## スキル検証
 
